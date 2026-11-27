@@ -1,97 +1,65 @@
 # Pi Monitor
 
-Real-time system monitoring dashboard for Raspberry Pi 5.
+**System health, performance history, and cooling controls in one web app.**
 
-Live at **[raspy.gymms.space](https://raspy.gymms.space)**
+Pi Monitor helps Raspberry Pi owners keep an eye on the small computers running their websites, home servers, and personal projects. It shows how hard the device is working, how hot it is getting, and how much memory and storage are in use. Recent history and a list of running programs help owners investigate slowdowns, while administrator controls let them adjust cooling and performance from the browser. Designed for the Raspberry Pi 5, it runs on the device being monitored.
 
-## Features
+[Get started](#getting-started) · [Read the setup guide](setup/SETUP.md)
 
-- CPU temperature, frequency, and per-core usage
-- Memory & disk stats
-- Network I/O counters
-- Historical charts (1h / 6h / 24h)
-- Top processes list
-- Remote terminal *(admin only)*
-- CPU governor control & reboot *(admin only)*
-- JWT-based authentication
+## What Pi Monitor does
 
-## Stack
+- **Check device health:** See temperature, processor activity, memory and storage use, network totals, and how long the Pi has been running.
+- **Look back at trends:** Compare temperature and resource use over the last 1, 6, or 24 hours to see how conditions have changed.
+- **Investigate slowdowns:** Search and sort the programs using the most processing power or memory.
+- **Adjust cooling:** Set a fan speed, run it at full speed, or choose how it responds as the device gets warmer.
+- **Manage performance:** Administrators can select a processor performance profile or restart the Pi from the dashboard.
+- **Control access:** Give users access to monitoring while reserving cooling, performance, and restart controls for administrators. Accounts are created during setup.
 
-| Layer | Tech |
-|-------|------|
-| Backend | Flask, Flask-SocketIO, Flask-JWT-Extended, psutil, SQLite |
-| Frontend | React 18, Vite, Recharts, Socket.IO, Lucide |
-| Tunnel | Cloudflared → `https://raspy.gymms.space` |
+## Tech stack
 
-## Project structure
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-000000?logo=flask&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![React](https://img.shields.io/badge/React-149ECA?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflare&logoColor=white)
 
-```
-pi-monitor/
-├── backend/
-│   ├── app.py              # Entry point (factory pattern)
-│   ├── config.py            # Reads .env secrets
-│   ├── extensions.py        # SocketIO + JWT instances
-│   ├── database.py          # SQLite helpers
-│   ├── metrics.py           # psutil collectors + background thread
-│   ├── decorators.py        # admin_required
-│   ├── routes/
-│   │   ├── auth.py          # /api/auth/*
-│   │   ├── metrics.py       # /api/metrics/*, /api/processes
-│   │   ├── system.py        # /api/system/* (governor, reboot)
-│   │   └── frontend.py      # SPA catch-all + /api/health
-│   ├── sockets/
-│   │   └── terminal.py      # WebSocket terminal
-│   ├── scripts/
-│   │   ├── fan-control.sh   # Fan PWM wrapper (installed to /usr/local/bin)
-│   │   └── gov-control.sh   # CPU governor wrapper (installed to /usr/local/bin)
-│   ├── requirements.txt
-│   └── .env                 # secrets — copy from .env.example (gitignored)
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx
-│   │   ├── pages/           # Login, Dashboard
-│   │   └── components/      # Terminal, SystemChart, ProcessList, SystemControls
-│   ├── package.json
-│   └── vite.config.js
-├── setup/
-│   ├── setup.sh             # One-shot automated setup script
-│   ├── init-users.sh        # Re-initialize users from .env
-│   ├── pi-monitor.service   # systemd unit template
-│   ├── pi-monitor-sudoers   # sudoers template
-│   └── SETUP.md             # Full setup guide
-└── .gitattributes           # Enforces LF line endings for shell scripts
-```
+| Part | Role | Technology |
+| --- | --- | --- |
+| Frontend | Dashboard, charts, process list, and admin controls | JavaScript, React, Vite, Recharts, Lucide |
+| Backend | Authenticated API, system metrics, and device controls | Python, Flask, Flask-JWT-Extended, psutil |
+| Storage | User accounts, metric history, and fan curve | SQLite |
+| Deployment | Builds the frontend and runs the backend as a service; Cloudflare Tunnel can optionally provide public access | `setup/setup.sh`, `systemd`, `cloudflared` |
 
-## Quick Start
+## Getting started
+
+The automated setup targets a Linux system with `systemd` and `sudo`. You need Git, Node.js and npm, and Python 3.10 or newer with virtual environment support. Raspberry Pi 5 hardware is needed for the intended fan-control setup.
 
 ```bash
-# 1. Clone
-git clone <your-repo-url> ~/pi-monitor
+git clone https://github.com/K1taru/pi-monitor.git ~/pi-monitor
 cd ~/pi-monitor
-
-# 2. Configure
 cp backend/.env.example backend/.env
-nano backend/.env   # set SECRET_KEY, JWT_SECRET_KEY, DEFAULT_USERS
-
-# 3. Run setup
-sed -i 's/\r$//' setup/setup.sh && chmod +x setup/setup.sh
-sudo ./setup/setup.sh k1taru
 ```
 
-That's it. The script handles everything: frontend build, Python venv, system binaries, sudoers, systemd service, and database.
+Edit `backend/.env` to set unique `SECRET_KEY` and `JWT_SECRET_KEY` values and at least one `DEFAULT_USERS` account. The template documents the format and optional paths. Then run:
 
-See **[setup/SETUP.md](setup/SETUP.md)** for the full guide.
+```bash
+sudo bash setup/setup.sh "$(whoami)"
+```
 
-## Requirements
+The script builds the frontend, installs Python dependencies and control scripts, creates the database, configures a `systemd` service and its required `sudoers` rules, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `backend/.env`) and sign in with the account you configured.
 
-- Python 3.9+
-- Node.js + npm
-- Git
+For verification, updates, user management, fan setup, and an optional Cloudflare tunnel, see the **[full setup guide](setup/SETUP.md)**.
 
-## Credentials
+## How it works
 
-Defined in `backend/.env` via `DEFAULT_USERS` — no hard-coded defaults.
+The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring endpoints require a JWT; device controls require an admin account and use installed scripts with configured `sudo` permissions.
+
+Fan control depends on a connected fan with a PWM interface exposed through Linux `hwmon`. Temperature and governor controls also depend on the corresponding Linux system interfaces. Auto fan mode uses an editable temperature-to-speed curve; Manual sets a fixed speed, and Turbo runs the fan at full speed.
+
+The main code lives in [`frontend/src`](frontend/src), [`backend/routes`](backend/routes), and [`backend/services`](backend/services). Configuration is documented in [`backend/.env.example`](backend/.env.example).
 
 ## License
 
-MIT
+[MIT](LICENSE)
