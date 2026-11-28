@@ -46,8 +46,9 @@ class Hardware:
 
     @staticmethod
     def fan(zone):
-        thermal_fans = [link for link in zone.glob('cdev[0-9]*')
-                        if link.is_symlink() and read(link / 'type') == 'pwm-fan']
+        # Each thermal trip point may link to the same cooling device.
+        thermal_fans = {link.resolve() for link in zone.glob('cdev[0-9]*')
+                        if link.is_symlink() and read(link / 'type') == 'pwm-fan'}
         fans = [item for item in (SYS / 'class/hwmon').glob('hwmon*')
                 if read(item / 'name') == 'pwmfan' and (item / 'pwm1').is_file()]
         if len(thermal_fans) != 1 or len(fans) != 1:

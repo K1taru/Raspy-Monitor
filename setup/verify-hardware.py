@@ -43,6 +43,28 @@ class CoolingTest(unittest.TestCase):
         self.assertEqual(broker.read(self.zone / 'mode'), 'enabled')
         self.assertFalse(self.marker.exists())
 
+    def test_multiple_trip_points_can_share_one_fan(self):
+        device = (self.zone / 'cdev0').resolve()
+        for index in range(1, 5):
+            (self.zone / f'cdev{index}').symlink_to(device)
+        self.assertTrue(self.controller.fan_status()['available'])
+        self.controller.set_fan(120)
+        self.assertEqual(broker.read(self.fan / 'pwm1'), '120')
+        self.assertEqual(broker.read(self.zone / 'mode'), 'disabled')
+        self.controller.release_fan()
+        self.assert_kernel()
+
+    def test_distinct_cooling_fans_are_rejected(self):
+        device = self.zone.parent / 'cooling_device1'
+        device.mkdir()
+        (device / 'type').write_text('pwm-fan')
+        (self.zone / 'cdev1').symlink_to(device)
+        self.assertFalse(self.controller.fan_status()['available'])
+        with self.assertRaises(ValueError):
+            self.controller.set_fan(120)
+        self.assertEqual(broker.read(self.fan / 'pwm1'), '0')
+        self.assert_kernel()
+
     def test_expired_lease_restores_kernel_control(self):
         with patch.object(broker.time, 'monotonic', return_value=10):
             self.controller.set_fan(120)
