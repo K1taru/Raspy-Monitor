@@ -38,7 +38,7 @@ The dashboard runs as the `k1taru` user service. The optional system service han
 
 ## Verify cooling and rollback
 
-With hardware controls enabled, Raspy Monitor starts in **Auto** and immediately takes over the Pi 5 fan. It runs the saved curve at 30% or higher and renews its cooling lease every two seconds. The hardware service runs the fan at full speed from 60°C. If cooling still cannot hold the CPU below 75°C, the hardware service hands control back to the kernel. Missing temperature readings, an expired lease, or a hardware service failure also trigger the fallback.
+With hardware controls enabled, Raspy Monitor starts in **Auto** and immediately takes over the Pi 5 fan. It runs the saved curve from 0% to 100% and renews its cooling lease every two seconds. The hardware service runs the fan at full speed from 60°C. If cooling still cannot hold the CPU below 75°C, the hardware service hands control back to the kernel. Missing temperature readings, an expired lease, or a hardware service failure also trigger the fallback. At low nonzero PWM values, actual fan RPM depends on the attached fan and may not match the requested percentage.
 
 Inspect the dashboard after startup. Its fan mode should read **Auto**. Stop the app and check that the Pi resumes cooling:
 

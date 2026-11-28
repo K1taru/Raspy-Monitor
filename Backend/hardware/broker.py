@@ -13,7 +13,6 @@ import time
 LEASE_SECONDS = 8
 FULL_SPEED_TEMP = 60_000   # millidegrees Celsius
 MAX_OVERRIDE_TEMP = 75_000
-MIN_OVERRIDE_PWM = 77       # 30% of 255
 MAX_PACKET = 512
 SYS = Path('/sys')
 MODEL = Path('/proc/device-tree/model')
@@ -103,8 +102,8 @@ class Hardware:
         self.release_fan()
 
     def set_fan(self, pwm):
-        if type(pwm) is not int or not MIN_OVERRIDE_PWM <= pwm <= 255:
-            raise ValueError('Fan override must be between 30% and 100%')
+        if type(pwm) is not int or not 0 <= pwm <= 255:
+            raise ValueError('Fan override must be between 0% and 100%')
         zone = self.zone()
         try:
             temperature = self.temperature(zone)

@@ -41,7 +41,18 @@ with (
         fan_curve._control_loop()
     except StopIteration:
         pass
-    hardware.assert_called_once_with('fan_set', value=77)
+    hardware.assert_called_once_with('fan_set', value=0)
+with patch.object(fan_curve, 'hardware_request') as hardware:
+    assert client.post('/system/fan', json={'mode': 'manual', 'speed': 0},
+                       headers={'Authorization': f'Bearer {admin}'}).status_code == 200
+    hardware.assert_called_once_with('fan_set', value=0)
+with (
+    patch.object(fan_curve, 'get_cpu_temperature', return_value=33),
+    patch.object(fan_curve, 'get_curve', return_value=[{'temp': 30, 'speed': 0}, {'temp': 36, 'speed': 40}]),
+    patch.object(fan_curve, 'hardware_request') as hardware,
+):
+    fan_curve.update_fan_settings(mode='auto')
+    hardware.assert_called_once_with('fan_set', value=51)
 os.rename(os.environ['DB_PATH'], os.environ['DB_PATH'] + '.saved')
 assert client.get('/ready').status_code == 503
 PY

@@ -76,14 +76,23 @@ class CoolingTest(unittest.TestCase):
         self.assert_kernel()
 
     def test_warm_cpu_forces_full_speed_without_releasing_lease(self):
-        self.controller.set_fan(120)
+        self.controller.set_fan(0)
         (self.zone / 'temp').write_text('60000')
         self.controller.check_lease()
         self.assertEqual(broker.read(self.fan / 'pwm1'), '255')
         self.assertEqual(broker.read(self.zone / 'mode'), 'disabled')
         (self.zone / 'temp').write_text('50000')
         self.controller.check_lease()
-        self.assertEqual(broker.read(self.fan / 'pwm1'), '120')
+        self.assertEqual(broker.read(self.fan / 'pwm1'), '0')
+
+    def test_zero_and_low_pwm_follow_requested_speed_below_safety_limit(self):
+        self.controller.set_fan(0)
+        self.assertEqual(broker.read(self.fan / 'pwm1'), '0')
+        self.assertEqual(broker.read(self.zone / 'mode'), 'disabled')
+        self.controller.set_fan(51)
+        self.assertEqual(broker.read(self.fan / 'pwm1'), '51')
+        self.controller.release_fan()
+        self.assert_kernel()
 
     def test_ineffective_cooling_returns_control_to_kernel(self):
         self.controller.set_fan(120)
@@ -101,7 +110,7 @@ class CoolingTest(unittest.TestCase):
         self.assert_kernel()
 
     def test_invalid_or_unsafe_speed_does_not_change_thermal_mode(self):
-        for speed in (0, 76, 256, True, '150'):
+        for speed in (-1, 256, True, '150'):
             with self.subTest(speed=speed), self.assertRaises(ValueError):
                 self.controller.set_fan(speed)
         self.assert_kernel()

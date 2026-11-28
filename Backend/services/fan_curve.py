@@ -10,7 +10,6 @@ from utils.logger import ops_log
 _fan_mode = 'auto'
 _last_manual_speed = 50
 _mode_lock = threading.Lock()
-MIN_SPEED = 30
 
 DEFAULT_CURVE: list[dict[str, int]] = [
     {'temp': 30, 'speed': 0},
@@ -91,7 +90,7 @@ def _apply(mode, manual_speed):
     elif mode == 'turbo':
         speed = 100
 
-    hardware_request('fan_set', value=(max(MIN_SPEED, speed) * 255 + 50) // 100)
+    hardware_request('fan_set', value=(speed * 255 + 50) // 100)
 
 
 def update_fan_settings(mode=None, speed=None):
@@ -101,9 +100,9 @@ def update_fan_settings(mode=None, speed=None):
         if mode not in ('auto', 'manual', 'turbo'):
             raise ValueError('Invalid fan mode')
         if speed is not None and (
-            mode != 'manual' or type(speed) is not int or not MIN_SPEED <= speed <= 100
+            mode != 'manual' or type(speed) is not int or not 0 <= speed <= 100
         ):
-            raise ValueError('Manual fan speed must be between 30% and 100%')
+            raise ValueError('Manual fan speed must be between 0% and 100%')
         manual_speed = _last_manual_speed if speed is None else speed
         _apply(mode, manual_speed)
         _fan_mode, _last_manual_speed = mode, manual_speed

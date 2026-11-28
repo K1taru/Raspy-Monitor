@@ -241,13 +241,13 @@ function SystemControls() {
             {/* Manual speed slider — only when in manual mode */}
             <div className={`fan-slider-group ${fan.mode !== 'manual' ? 'disabled' : ''}`}>
               <div className="slider-labels">
-                <span>30%</span>
+                <span>0%</span>
                 <span className="slider-current">{fanSpeed}%</span>
                 <span>100%</span>
               </div>
               <input
                 type="range"
-                min="30"
+                min="0"
                 max="100"
                 value={fanSpeed}
                 disabled={fan.mode !== 'manual'}
@@ -268,7 +268,7 @@ function SystemControls() {
 
           <h2>Fan Speed Curve</h2>
           <p className="section-description">
-            Set the fan speed for each temperature in Auto mode. Raspy Monitor runs the fan at 30% or higher.
+            Set the fan speed for each temperature in Auto mode. At 60°C, the fan runs at full speed for cooling safety.
           </p>
 
           <FanCurve />
