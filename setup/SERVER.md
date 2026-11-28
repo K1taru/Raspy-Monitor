@@ -12,16 +12,21 @@ Use `~/srv/source/<GitHubRepo>` for clones, `~/srv/systemd/` to find installed u
 
 ## Bootstrap a verified build
 
-Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. The Pi needs Python 3.12 or newer for the release tools. Check `python3 --version` on raspy and set the repository variable `PI_PYTHON_VERSION` to the same Python minor version before the hosted build. The default is 3.13. Extract GitHub's artifact ZIP to obtain `release.tgz`. Run from the clone as `k1taru`:
+Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. The Pi needs Python 3.12 or newer for the release tools. Check `python3 --version` on raspy and set the repository variable `PI_PYTHON_VERSION` to the same Python minor version before the hosted build. The default is 3.13. The Pi downloads the artifact directly from GitHub; no transfer from a workstation is required. First create a fine-grained personal access token for this repository with **Actions: read** only. Run from the clone as `k1taru`:
 
 ```bash
 git clone https://github.com/K1taru/Raspy-Monitor.git ~/srv/source/Raspy-Monitor
 cd ~/srv/source/Raspy-Monitor
+install -d -m 700 .deploy/config
+install -m 600 /dev/null .deploy/config/actions-token
+nano .deploy/config/actions-token
+python3 scripts/pi-cicd/pull-service.py --bootstrap-download
+SHA=$(git rev-parse HEAD)
 
 python3 pi-cicd/scripts/bootstrap.py \
   --app-id raspy-monitor --type python \
   --health-url http://127.0.0.1:8001/ready \
-  --artifact /path/to/release.tgz --env-file /path/to/reviewed.env \
+  --artifact "$PWD/.deploy/bootstrap/$SHA/release.tgz" --env-file /path/to/reviewed.env \
   --prepare-command setup/prepare-release.sh \
   --exec '{current}/setup/start-service.sh' '{config}/.env' '{data}' '{logs}'
 ```
@@ -39,7 +44,7 @@ Before enabling deployment:
 1. Allow only `K1taru` to change `main` or executable workflows, require the hosted test check on `main`, and disable force pushes and branch deletion. Fork pull requests are outside this deployment design.
 2. Finish the bootstrap above from a **verified hosted artifact** for the exact commit and confirm the healthy baseline in `.deploy/last-good.json`. Match `PI_PYTHON_VERSION` to the Pi's `python3` minor version so the ARM64 wheels install. Back up the app database and `.deploy/config/.env` before migrating from the old system service.
 3. Run `bash setup/ci-cd/install-tools.sh` as `k1taru` from the production clone. This installs reviewed deployment scripts into `.deploy/tools` while preserving the local config and prepare command. Reinstall these tools deliberately when their checked-in versions change.
-4. Create a fine-grained personal access token scoped only to `K1taru/Raspy-Monitor` with **Actions: read** and no write permission. Save it privately on the Pi at `.deploy/config/actions-token` with owner `k1taru` and mode `0600`; never put it in Git or a command argument. The token is used only for GitHub's Actions run and artifact API. Rotate it before expiry.
+4. Before bootstrap, create a fine-grained personal access token scoped only to `K1taru/Raspy-Monitor` with **Actions: read** and no write permission. Save it privately on the Pi at `.deploy/config/actions-token` with owner `k1taru` and mode `0600`; never put it in Git or a command argument. The token is used only for GitHub's Actions run and artifact API. Rotate it before expiry.
 5. Confirm the app is a `k1taru` **user** service pointing at `.deploy/current`, and `/ready` succeeds on `127.0.0.1:8001`. The Pi needs outbound HTTPS to GitHub and its artifact storage, but no inbound deployment listener or SSH access from Actions.
 
 On the Pi, check the baseline without changing the release:

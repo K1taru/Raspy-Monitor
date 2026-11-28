@@ -2,6 +2,9 @@ import hashlib
 import importlib.util
 import io
 from pathlib import Path
+from types import SimpleNamespace
+import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -62,6 +65,44 @@ class PullServiceTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'digest mismatch'):
                     pull.download({**artifact, 'digest': 'sha256:' + '0' * 64},
                                   'read-only-token', Path(folder))
+
+    def test_bootstrap_download_uses_current_main_without_a_baseline(self):
+        def git_result(command, **kwargs):
+            if command[-3:] == ['remote', 'get-url', 'origin']:
+                return SimpleNamespace(stdout=pull.REMOTE + '\n')
+            if command[-2:] == ['rev-parse', 'HEAD']:
+                return SimpleNamespace(stdout=SHA + '\n')
+            if command[-3:] == ['symbolic-ref', '-q', 'HEAD']:
+                return SimpleNamespace(stdout='refs/heads/main\n')
+            raise AssertionError(command)
+
+        def fake_download(artifact, token, directory):
+            release = directory / 'release.tgz'
+            marker = (SHA + '\n').encode()
+            with tarfile.open(release, 'w:gz') as bundle:
+                info = tarfile.TarInfo('PI_BUILD_SHA')
+                info.size = len(marker)
+                bundle.addfile(info, io.BytesIO(marker))
+            return release
+
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder)
+            (repo / '.deploy').mkdir()
+            with patch.object(pull, 'REPO', repo), \
+                 patch.object(pull.os, 'getuid', return_value=1000), \
+                 patch.object(pull.pwd, 'getpwuid', return_value=SimpleNamespace(pw_name='k1taru')), \
+                 patch.object(pull.subprocess, 'run', side_effect=git_result), \
+                 patch.object(pull, 'main_sha', return_value=SHA), \
+                 patch.object(pull, 'token_from_file', return_value='read-only-token'), \
+                 patch.object(pull, 'eligible_release', return_value=({'id': 42}, {'id': 99})), \
+                 patch.object(pull, 'download', side_effect=fake_download), \
+                 patch.object(sys, 'argv', ['pull-service.py', '--bootstrap-download']):
+                pull.main()
+            saved = repo / '.deploy/bootstrap' / SHA / 'release.tgz'
+            self.assertTrue(saved.is_file())
+            pull.verify_marker(saved, SHA)
+            with self.assertRaisesRegex(RuntimeError, 'SHA does not match'):
+                pull.verify_marker(saved, 'b' * 40)
 
 
 if __name__ == '__main__':

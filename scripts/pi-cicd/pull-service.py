@@ -9,6 +9,7 @@ import pwd
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import urllib.error
 import urllib.parse
@@ -134,9 +135,33 @@ def download(artifact, token, directory):
     return release
 
 
+def verify_marker(release, sha):
+    with tarfile.open(release, 'r:gz') as bundle:
+        marker = bundle.getmember('PI_BUILD_SHA')
+        require(marker.isfile() and marker.size == 41, 'invalid release marker')
+        require(bundle.extractfile(marker).read() == (sha + '\n').encode(),
+                'release SHA does not match current main')
+
+
+def eligible_release(sha, token):
+    query = urllib.parse.urlencode({'branch': 'main', 'event': 'push', 'head_sha': sha,
+                                    'actor': 'K1taru', 'status': 'completed', 'per_page': 20})
+    runs = api_json(f'/actions/workflows/{WORKFLOW}/runs?{query}', token)
+    run = select_run(runs, sha)
+    if run is None:
+        return None
+    artifacts = api_json(f'/actions/runs/{run["id"]}/artifacts?per_page=100', token)
+    artifact = select_artifact(artifacts, sha, run['id'])
+    require(artifact is not None, f'No matching unexpired release artifact for {sha}')
+    return run, artifact
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='inspect GitHub without deploying')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true', help='inspect GitHub without deploying')
+    mode.add_argument('--bootstrap-download', action='store_true',
+                      help='download a verified artifact before the first service install')
     args = parser.parse_args()
     require(os.getuid() != 0 and pwd.getpwuid(os.getuid()).pw_name == 'k1taru',
             'run as k1taru')
@@ -144,26 +169,46 @@ def main():
                            check=True, capture_output=True, text=True).stdout.strip() == REMOTE,
             'unexpected clone origin')
     state = REPO / '.deploy'
-    good = json.loads((state / 'last-good.json').read_text())['sha']
-    require(SHA.fullmatch(good), 'invalid known-good SHA')
     sha = main_sha()
     token = token_from_file()
+    if args.bootstrap_download:
+        require(not (state / 'last-good.json').exists(), 'baseline already installed')
+        local = subprocess.run(['git', '-C', str(REPO), 'rev-parse', 'HEAD'],
+                               check=True, capture_output=True, text=True).stdout.strip()
+        branch = subprocess.run(['git', '-C', str(REPO), 'symbolic-ref', '-q', 'HEAD'],
+                                check=True, capture_output=True, text=True).stdout.strip()
+        require(local == sha and branch == 'refs/heads/main',
+                'clone must be checked out at current main')
+        selected = eligible_release(sha, token)
+        require(selected is not None, f'No successful first-attempt hosted build for {sha}')
+        run, artifact = selected
+        with tempfile.TemporaryDirectory(prefix='pi-bootstrap-', dir=state) as temporary:
+            release = download(artifact, token, Path(temporary))
+            verify_marker(release, sha)
+            require(main_sha() == sha, 'main changed while downloading artifact')
+            bootstrap_dir = state / 'bootstrap'
+            require(not bootstrap_dir.is_symlink(), 'bootstrap path is a symlink')
+            bootstrap_dir.mkdir(mode=0o700, exist_ok=True)
+            target_dir = bootstrap_dir / sha
+            require(not target_dir.is_symlink(), 'bootstrap path is a symlink')
+            target_dir.mkdir(mode=0o700, exist_ok=True)
+            target = target_dir / 'release.tgz'
+            require(not target.exists() and not target.is_symlink(), 'bootstrap artifact already exists')
+            release.replace(target)
+        print(f'Verified bootstrap artifact: {target} (run {run["id"]})')
+        return
+    good = json.loads((state / 'last-good.json').read_text())['sha']
+    require(SHA.fullmatch(good), 'invalid known-good SHA')
     if sha == good:
         if args.check:
             api_json(f'/actions/workflows/{WORKFLOW}', token)
         print(f'Already healthy at current main: {sha}')
         return
-    query = urllib.parse.urlencode({'branch': 'main', 'event': 'push', 'head_sha': sha,
-                                    'actor': 'K1taru', 'status': 'completed', 'per_page': 20})
-    runs = api_json(f'/actions/workflows/{WORKFLOW}/runs?{query}', token)
-    run = select_run(runs, sha)
-    if run is None:
+    selected = eligible_release(sha, token)
+    if selected is None:
         print(f'No successful first-attempt hosted build for current main {sha}')
         return
-    artifacts = api_json(f'/actions/runs/{run["id"]}/artifacts?per_page=100', token)
-    artifact = select_artifact(artifacts, sha, run['id'])
-    if artifact is None:
-        raise RuntimeError(f'No matching unexpired release artifact for {sha}')
+    run, artifact = selected
     if args.check:
         print(f'Eligible release: {sha}, run {run["id"]}, artifact {artifact["id"]}')
         return
@@ -179,5 +224,5 @@ if __name__ == '__main__':
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError,
-            urllib.error.URLError, zipfile.BadZipFile) as error:
+            urllib.error.URLError, zipfile.BadZipFile, tarfile.TarError) as error:
         raise SystemExit(f'Pull failed: {error}') from error
