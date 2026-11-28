@@ -45,3 +45,5 @@ with (
 os.rename(os.environ['DB_PATH'], os.environ['DB_PATH'] + '.saved')
 assert client.get('/ready').status_code == 503
 PY
+
+exit 1 # intentional CI failure drill
