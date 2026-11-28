@@ -1,0 +1,3 @@
+interface:
+  display_name: "Pi CI/CD"
+  short_description: "Secure deployments for raspy and other servers"

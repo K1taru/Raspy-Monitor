@@ -1,0 +1,20 @@
+[Unit]
+Description=GitHub Actions deploy-only runner
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=k1taru
+Group=k1taru
+WorkingDirectory=/home/k1taru/actions-runner
+ExecStart=/home/k1taru/actions-runner/runsvc.sh
+Restart=always
+RestartSec=10s
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=300s
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
