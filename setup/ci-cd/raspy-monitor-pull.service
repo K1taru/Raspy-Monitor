@@ -1,0 +1,12 @@
+[Unit]
+Description=Pull verified Raspy Monitor release from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/k1taru/srv/source/Raspy-Monitor
+ExecStart=/usr/bin/env python3 /home/k1taru/srv/source/Raspy-Monitor/.deploy/tools/pull-service.py
+TimeoutStartSec=22min
+NoNewPrivileges=yes
+UMask=0077

@@ -3,26 +3,32 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  test:
+    name: Hosted tests and build
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
-      - run: bash scripts/pi-ci.sh
-      - if: github.event_name != 'pull_request'
+          python-version: ${{ vars.PI_PYTHON_VERSION || '3.13' }}
+      - name: Test and package ARM64 release
+        run: bash scripts/pi-ci.sh
+      - name: Upload tested release
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: raspy-monitor-release
+          name: raspy-monitor-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release.tgz
           if-no-files-found: error
+          retention-days: 7

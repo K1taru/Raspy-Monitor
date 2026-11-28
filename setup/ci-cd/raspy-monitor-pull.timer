@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for verified Raspy Monitor releases
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=30s
+Unit=raspy-monitor-pull.service
+
+[Install]
+WantedBy=timers.target
