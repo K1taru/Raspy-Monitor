@@ -2,8 +2,8 @@
 Description=Check for verified Raspy Monitor releases
 
 [Timer]
-OnBootSec=2min
-OnUnitActiveSec=2min
+OnCalendar=*:0/2
+Persistent=true
 AccuracySec=30s
 Unit=raspy-monitor-pull.service
 
