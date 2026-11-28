@@ -20,6 +20,13 @@ def unit_arg(value):
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%').replace('$', '$$') + '"'
 
 
+def unit_path(path):
+    value = str(path)
+    if not path.is_absolute() or any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ValueError(f'invalid systemd path: {value!r}')
+    return value.replace('%', '%%')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--app-id', required=True)
@@ -103,8 +110,8 @@ def main():
     command = ' '.join(map(unit_arg, argv))
     unit = (
         f'[Unit]\nDescription={args.app_id}\n\n[Service]\nType=simple\n'
-        f'WorkingDirectory={unit_arg(str(paths["current"]))}\n'
-        f'EnvironmentFile={unit_arg(str(env_file))}\nExecStart={command}\n'
+        f'WorkingDirectory={unit_path(paths["current"])}\n'
+        f'EnvironmentFile={unit_path(env_file)}\nExecStart={command}\n'
         'Restart=on-failure\nRestartSec=5\nNoNewPrivileges=yes\nUMask=0077\n'
         '\n[Install]\nWantedBy=default.target\n'
     )

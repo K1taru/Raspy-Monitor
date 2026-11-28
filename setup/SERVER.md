@@ -12,7 +12,7 @@ Use `~/srv/source/<GitHubRepo>` for clones, `~/srv/systemd/` to find installed u
 
 ## Bootstrap a verified build
 
-Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. Extract GitHub's artifact ZIP to obtain `release.tgz`. Run from the clone as `k1taru`:
+Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. The ARM64 wheel bundle targets Python 3.13. Check `python3 --version` on raspy and use a build for the same Python minor version. Extract GitHub's artifact ZIP to obtain `release.tgz`. Run from the clone as `k1taru`:
 
 ```bash
 git clone https://github.com/K1taru/Raspy-Monitor.git ~/srv/source/Raspy-Monitor
@@ -32,7 +32,7 @@ Verify with `systemctl --user status raspy-monitor.service`, `curl --fail http:/
 
 ## CI/CD and monitoring
 
-Use the `pi-cicd` renderer with `--type python --project raspy-monitor --repo-name Raspy-Monitor --service raspy-monitor.service --health-url http://127.0.0.1:8001/ready`. Keep this repository's `scripts/pi-ci.sh` as its build adapter. For the private shared pipeline set `PI_ARM64_BUILD=true`, publish and pin the reviewed shared workflows, and verify runner isolation and the healthy baseline before activation. Keep one build workflow when switching fully to the shared pipeline.
+Use the `pi-cicd` renderer with `--type python --project raspy-monitor --repo-name Raspy-Monitor --service raspy-monitor.service --health-url http://127.0.0.1:8001/ready`. Keep this repository's `scripts/pi-ci.sh` as its build adapter. For the private shared pipeline set `PI_ARM64_BUILD=true` and `PI_PYTHON_VERSION=3.13`, publish and pin the reviewed shared workflows, and verify runner isolation and the healthy baseline before activation. Keep one build workflow when switching fully to the shared pipeline.
 
 For manual updates as the host operator, pull the reviewed main commit with `git pull --ff-only`, obtain its build artifact, then run `bash .deploy/tools/deploy.sh --manual "$(git rev-parse HEAD)" /path/to/release.tgz`. This uses the same readiness and rollback checks.
 
