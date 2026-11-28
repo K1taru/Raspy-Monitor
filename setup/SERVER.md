@@ -12,7 +12,7 @@ Use `~/srv/source/<GitHubRepo>` for clones, `~/srv/systemd/` to find installed u
 
 ## Bootstrap a verified build
 
-Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. The Pi needs Python 3.12 or newer for the release tools. Check `python3 --version` on raspy and set the repository variable `PI_PYTHON_VERSION` to the same Python minor version before the hosted build. The default is 3.13. The Pi downloads the artifact directly from GitHub; no transfer from a workstation is required. First create a fine-grained personal access token for this repository with **Actions: read** only. Run from the clone as `k1taru`:
+Use the reviewed package for the exact checked-out commit from the hosted **Verify and package release** job. The Pi needs Python 3.12 or newer for the release tools. Check `python3 --version` on raspy and set the repository variable `PI_PYTHON_VERSION` to the same Python minor version before the hosted build. The default is 3.13. The Pi downloads the artifact directly from GitHub; no transfer from a workstation is required. First create a fine-grained personal access token scoped to this repository with **Actions: read** and **Deployments: write**. Run from the clone as `k1taru`:
 
 ```bash
 git clone https://github.com/K1taru/Raspy-Monitor.git ~/srv/source/Raspy-Monitor
@@ -44,7 +44,7 @@ Before enabling deployment:
 1. Allow only `K1taru` to change `main` or executable workflows, require the hosted test check on `main`, and disable force pushes and branch deletion. Fork pull requests are outside this deployment design.
 2. Finish the bootstrap above from a **verified hosted artifact** for the exact commit and confirm the healthy baseline in `.deploy/last-good.json`. Match `PI_PYTHON_VERSION` to the Pi's `python3` minor version so the ARM64 wheels install. Back up the app database and `.deploy/config/.env` before migrating from the old system service.
 3. Run `bash setup/ci-cd/install-tools.sh` as `k1taru` from the production clone. This installs reviewed deployment scripts into `.deploy/tools` while preserving the local config and prepare command. Reinstall these tools deliberately when their checked-in versions change.
-4. Before bootstrap, create a fine-grained personal access token scoped only to `K1taru/Raspy-Monitor` with **Actions: read** and no write permission. Save it privately on the Pi at `.deploy/config/actions-token` with owner `k1taru` and mode `0600`; never put it in Git or a command argument. The token is used only for GitHub's Actions run and artifact API. Rotate it before expiry.
+4. Before bootstrap, create a fine-grained personal access token scoped only to `K1taru/Raspy-Monitor` with **Actions: read** and **Deployments: write**. Save it privately on the Pi at `.deploy/config/actions-token` with owner `k1taru` and mode `0600`; never put it in Git or a command argument. The puller reads hosted runs and artifacts and writes GitHub deployment statuses; it does not need Contents write. Rotate the token before expiry. Replace an older Actions-read-only token before installing this version of the puller.
 5. Confirm the app is a `k1taru` **user** service pointing at `.deploy/current`, and `/ready` succeeds on `127.0.0.1:8001`. The Pi needs outbound HTTPS to GitHub and its artifact storage, but no inbound deployment listener or SSH access from Actions.
 
 On the Pi, check the baseline without changing the release:
@@ -69,6 +69,23 @@ systemctl --user list-timers raspy-monitor-pull.timer
 
 Push a reviewed commit to `main` and inspect the hosted build. The Pi should deploy within about two minutes of a successful run. A failed test leaves the Pi untouched; an unhealthy deployment restores the previous release. Inspect `journalctl --user -u raspy-monitor-pull.service` and `.deploy/logs/deploy.jsonl`. GitHub [warns against using self-hosted runners for public repositories](https://docs.github.com/en/actions/reference/security/secure-use); this design keeps the runner off the public repository.
 Only first-attempt runs are eligible; after a failed or expired run, push a new commit instead of rerunning the old workflow.
+
+The Pi also reports each attempted release to [GitHub Deployments](https://github.com/K1taru/Raspy-Monitor/deployments) under `production`: `in_progress` when it starts, `success` after the local readiness check, `failure` when the previous healthy release is restored, or `error` when the result needs inspection. If the currently installed SHA is already healthy, the next poll creates or repairs its success status. A failed hosted build has no Pi deployment attempt; see its failure under GitHub Actions. GitHub reporting failure stops a new attempt before activation, and a missed final status is retried on the next poll when the release is healthy.
+
+To enable reporting on an already running Pi after the reporting code reaches `main`:
+
+```bash
+cd ~/srv/source/Raspy-Monitor
+git switch main
+git pull --ff-only origin main
+bash setup/ci-cd/install-tools.sh
+nano .deploy/config/actions-token  # replace the old token with Actions: read + Deployments: write
+chmod 600 .deploy/config/actions-token
+systemctl --user start raspy-monitor-pull.service
+systemctl --user show raspy-monitor-pull.service -p Result -p ExecMainStatus
+```
+
+The start reports the already healthy release even if the timer deployed that SHA before the new tools were installed. Check the [Deployments view](https://github.com/K1taru/Raspy-Monitor/deployments) for its SHA and `production` status. The timer continues polling normally.
 
 For manual updates as the host operator, pull the reviewed main commit with `git pull --ff-only`, obtain its build artifact, then run `bash .deploy/tools/deploy.sh --manual "$(git rev-parse HEAD)" /path/to/release.tgz`. This uses the same readiness and rollback checks.
 

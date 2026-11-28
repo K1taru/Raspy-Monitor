@@ -46,17 +46,19 @@ def token_from_file():
     return token
 
 
-def request(path, token):
+def request(path, token, payload=None):
+    body = None if payload is None else json.dumps(payload).encode()
     return urllib.request.Request(API + path, headers={
         'Accept': 'application/vnd.github+json',
         'Authorization': f'Bearer {token}',
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'raspy-monitor-release-pull',
-    })
+        **({'Content-Type': 'application/json'} if body is not None else {}),
+    }, data=body)
 
 
-def api_json(path, token):
-    with urllib.request.build_opener(NoRedirect()).open(request(path, token), timeout=20) as response:
+def api_json(path, token, payload=None):
+    with urllib.request.build_opener(NoRedirect()).open(request(path, token, payload), timeout=20) as response:
         raw = response.read(5 * 1024 * 1024 + 1)
     require(len(raw) <= 5 * 1024 * 1024, 'GitHub API response too large')
     return json.loads(raw)
@@ -156,6 +158,85 @@ def eligible_release(sha, token):
     return run, artifact
 
 
+def deployment_for(sha, token):
+    query = urllib.parse.urlencode({'sha': sha, 'environment': 'production', 'per_page': 100})
+    for deployment in api_json(f'/deployments?{query}', token):
+        if (deployment.get('sha') == sha and deployment.get('environment') == 'production'
+                and isinstance(deployment.get('id'), int) and deployment['id'] > 0
+                and isinstance(deployment.get('payload'), dict)
+                and deployment['payload'].get('source') == 'raspy-monitor-pull'):
+            return deployment['id']
+    return None
+
+
+def create_deployment(sha, token, run_id=None):
+    payload = {'source': 'raspy-monitor-pull'}
+    if run_id is not None:
+        payload['run_id'] = run_id
+    # The successful hosted run was verified above; GitHub commit statuses are
+    # not the authorization gate for this pull service.
+    deployment = api_json('/deployments', token, {
+        'ref': sha, 'environment': 'production', 'production_environment': True,
+        'auto_merge': False, 'required_contexts': [], 'payload': payload,
+        'description': 'Raspy Monitor Pi deployment',
+    })
+    require(deployment.get('sha') == sha and isinstance(deployment.get('id'), int)
+            and deployment['id'] > 0, 'invalid deployment response')
+    return deployment['id']
+
+
+def deployment_status(deployment_id, token):
+    statuses = api_json(f'/deployments/{deployment_id}/statuses?per_page=1', token)
+    return statuses[0].get('state') if statuses else None
+
+
+def set_deployment_status(deployment_id, token, state, description):
+    require(state in ('in_progress', 'success', 'failure', 'error')
+            and len(description) <= 140, 'invalid deployment status')
+    if deployment_status(deployment_id, token) == state and state != 'in_progress':
+        return
+    result = api_json(f'/deployments/{deployment_id}/statuses', token, {
+        'state': state, 'description': description,
+    })
+    require(result.get('state') == state, 'invalid deployment status response')
+
+
+def ready():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open('http://127.0.0.1:8001/ready', timeout=5) as response:
+            return response.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def known_good(state):
+    sha = json.loads((state / 'last-good.json').read_text())['sha']
+    require(SHA.fullmatch(sha), 'invalid known-good SHA')
+    return sha
+
+
+def release_healthy(state, sha):
+    current = state / 'current'
+    try:
+        return (current.is_symlink()
+                and current.resolve(strict=True) == (state / 'releases' / sha).resolve(strict=True)
+                and ready())
+    except (OSError, RuntimeError):
+        return False
+
+
+def report_current(state, sha, token):
+    deployment_id = deployment_for(sha, token)
+    if deployment_id is None:
+        deployment_id = create_deployment(sha, token)
+    if release_healthy(state, sha):
+        set_deployment_status(deployment_id, token, 'success', 'Pi release is healthy')
+    else:
+        set_deployment_status(deployment_id, token, 'failure', 'Pi readiness check failed')
+        raise RuntimeError('current Pi release is unhealthy')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -197,8 +278,9 @@ def main():
             release.replace(target)
         print(f'Verified bootstrap artifact: {target} (run {run["id"]})')
         return
-    good = json.loads((state / 'last-good.json').read_text())['sha']
-    require(SHA.fullmatch(good), 'invalid known-good SHA')
+    good = known_good(state)
+    if not args.check:
+        report_current(state, good, token)
     if sha == good:
         if args.check:
             api_json(f'/actions/workflows/{WORKFLOW}', token)
@@ -212,12 +294,42 @@ def main():
     if args.check:
         print(f'Eligible release: {sha}, run {run["id"]}, artifact {artifact["id"]}')
         return
-    with tempfile.TemporaryDirectory(prefix='pi-release-', dir=state) as temporary:
-        release = download(artifact, token, Path(temporary))
-        require(main_sha() == sha, 'main changed while downloading artifact')
-        env = {**os.environ, 'GITHUB_RUN_ID': str(run['id']), 'GITHUB_RUN_ATTEMPT': '1'}
-        subprocess.run(['bash', str(state / 'tools/deploy.sh'), '--pull', sha, str(release)],
-                       check=True, env=env, timeout=1200)
+    deployment_id = deployment_for(sha, token)
+    if deployment_id is None:
+        deployment_id = create_deployment(sha, token, run['id'])
+    set_deployment_status(deployment_id, token, 'in_progress', 'Pi is applying the verified release')
+    try:
+        with tempfile.TemporaryDirectory(prefix='pi-release-', dir=state) as temporary:
+            release = download(artifact, token, Path(temporary))
+            require(main_sha() == sha, 'main changed while downloading artifact')
+            env = {**os.environ, 'GITHUB_RUN_ID': str(run['id']), 'GITHUB_RUN_ATTEMPT': '1'}
+            result = subprocess.run(['bash', str(state / 'tools/deploy.sh'), '--pull', sha,
+                                     str(release)], env=env, timeout=1200)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError,
+            urllib.error.URLError, zipfile.BadZipFile):
+        set_deployment_status(deployment_id, token, 'error',
+                              'Pi deployment interrupted; inspect local logs')
+        raise
+    try:
+        current = known_good(state)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        current = None
+    if current == sha and release_healthy(state, sha):
+        set_deployment_status(deployment_id, token, 'success', 'Pi release is healthy')
+        if result.returncode != 0:
+            print('Release is healthy; deployment script reported an error after activation')
+    elif (state / 'pending.json').exists():
+        set_deployment_status(deployment_id, token, 'error',
+                              'Pi deployment failed; rollback needs inspection')
+        raise RuntimeError('deployment failed and rollback is uncertain')
+    elif result.returncode != 0 and current == good and release_healthy(state, good):
+        set_deployment_status(deployment_id, token, 'failure',
+                              'Pi deployment failed; previous release retained')
+        raise RuntimeError('deployment failed; previous release retained')
+    else:
+        set_deployment_status(deployment_id, token, 'error',
+                              'Pi deployment did not finish in a healthy state')
+        raise RuntimeError('deployment did not finish in a healthy state')
 
 
 if __name__ == '__main__':
