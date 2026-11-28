@@ -24,6 +24,13 @@ function Dashboard({ user, onLogout }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [hardwareControls, setHardwareControls] = useState(false);
+
+  useEffect(() => {
+    axios.get('/capabilities')
+      .then(({ data }) => setHardwareControls(data.hardware_controls === true))
+      .catch(() => setHardwareControls(false));
+  }, []);
   const [expandedSections, setExpandedSections] = useState({
     cpu: true,
     memory: true,
@@ -160,7 +167,7 @@ function Dashboard({ user, onLogout }) {
           <Cpu size={18} />
           Processes
         </button>
-        {user.is_admin && (
+        {user.is_admin && hardwareControls && (
           <>
             <button
               className={`nav-item ${activeTab === 'control' ? 'active' : ''}`}
@@ -404,7 +411,7 @@ function Dashboard({ user, onLogout }) {
           </div>
         )}
 
-        {activeTab === 'control' && user.is_admin && (
+        {activeTab === 'control' && user.is_admin && hardwareControls && (
           <div className="control-view">
             <SystemControls />
           </div>

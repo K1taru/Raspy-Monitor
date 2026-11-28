@@ -6,7 +6,9 @@ Sub-modules:
   fan       — Fan PWM control          (/system/fan, /system/fan/curve)
   power     — Reboot                   (/system/reboot)
 """
-from flask import Blueprint
+from flask import Blueprint, jsonify, request
+
+from core.config import hardware_controls_enabled
 
 from .governor import governor_bp
 from .fan import fan_bp
@@ -18,3 +20,9 @@ system_bp.register_blueprint(fan_bp)
 system_bp.register_blueprint(power_bp)
 
 __all__ = ['system_bp']
+
+
+@system_bp.before_request
+def reject_disabled_controls():
+    if request.method not in ('GET', 'HEAD', 'OPTIONS') and not hardware_controls_enabled():
+        return jsonify({'error': 'Hardware controls are disabled'}), 403

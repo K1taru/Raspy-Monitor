@@ -54,7 +54,7 @@ elif program == 'git':
     else:
         os.execv('/usr/bin/git', ['git', *args])
 elif program == 'curl':
-    current = (repo / '.pi-current').resolve().name
+    current = (repo / '.deploy/current').resolve().name
     count('health:' + current)
     fail = case == 'rollback-fails' or (case == 'unhealthy' and current == env('NEW'))
     print('503' if fail else '200', end='')
@@ -72,12 +72,15 @@ elif program == 'npm' or program == 'python-deps':
         (target / 'bin/pip').write_text('#!/usr/bin/env bash\nexit 0\n')
         (target / 'bin/pip').chmod(0o755)
 elif program == 'sudo':
-    assert args == ['-n', '/usr/bin/systemctl', 'restart', env('UNIT')]
-    count('restart')
+    raise AssertionError('user deployments must not use sudo')
 elif program == 'systemctl':
-    assert args == ['--user', 'restart', 'docker']
-    count('daemon-restart')
-    (root / 'daemon-up').touch()
+    assert args[:2] == ['--user', 'restart']
+    if args[2] == 'docker':
+        count('daemon-restart')
+        (root / 'daemon-up').touch()
+    else:
+        assert args[2:] == [env('UNIT')]
+        count('restart')
 elif program == 'docker':
     if args[:2] == ['buildx', 'build']:
         attempt = count('build')
@@ -139,7 +142,7 @@ class Fixture:
         self.repo.mkdir()
         self.runtime = root / 'scripts'
         shutil.copytree(rendered / 'project/scripts/pi-cicd', self.runtime)
-        self.state = root / 'data/.pi-cicd' / name
+        self.state = self.repo / '.deploy'
         releases = self.state / 'releases'
         releases.mkdir(parents=True)
         self.git('init', '-q', '-b', 'main')
@@ -151,6 +154,7 @@ class Fixture:
         else:
             (self.repo / 'requirements.lock').touch()
         (self.repo / 'app').write_text('old')
+        (self.repo / '.git/info/exclude').write_text('/.deploy/\n')
         self.git('add', '.')
         self.git('commit', '-qm', 'old')
         self.old = self.git('rev-parse', 'HEAD')
@@ -158,7 +162,7 @@ class Fixture:
         self.git('commit', '-qam', 'new')
         self.new = self.git('rev-parse', 'HEAD')
         self.git('worktree', 'add', '-q', '--detach', str(releases / self.old), self.old)
-        self.current = self.repo / '.pi-current'
+        self.current = self.repo / '.deploy/current'
         self.current.symlink_to(releases / self.old)
         self.old_image = f'ghcr.io/k1taru/{name}@sha256:' + '1' * 64 if kind == 'docker' else ''
         self.new_image = f'ghcr.io/k1taru/{name}@sha256:' + '2' * 64 if kind == 'docker' else ''
@@ -170,7 +174,7 @@ class Fixture:
         with tarfile.open(artifact, 'w:gz') as bundle:
             bundle.add(marker, arcname=marker.name)
         with (self.runtime / 'config.env').open('a') as config:
-            config.write(f'REPO_PATH={shlex.quote(str(self.repo))}\nDATA_ROOT={shlex.quote(str(root / "data"))}\n'
+            config.write(f'REPO_PATH={shlex.quote(str(self.repo))}\nBACKUP_DIR={shlex.quote(str(root / "backups"))}\n'
                          f'RUNNER_ROOT={shlex.quote(str(root))}\n')
         (self.runtime / 'notify.py').write_text(
             'import os, pathlib, sys\n'
@@ -263,7 +267,10 @@ class SkillTest(unittest.TestCase):
                             elif path.stem != 'docker-deploy':
                                 self.assertEqual(job['needs'], ['test'])
                         else:
-                            self.assertEqual(job['runs-on'], 'ubuntu-latest')
+                            self.assertIn(job['runs-on'], (
+                                'ubuntu-latest',
+                                "${{ vars.PI_ARM64_BUILD == 'true' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}",
+                            ))
                         for step in job['steps']:
                             if 'uses' in step:
                                 self.assertRegex(step['uses'], r'@(v\d+(?:\.\d+)*|[0-9a-f]{40})$')
@@ -271,11 +278,7 @@ class SkillTest(unittest.TestCase):
                                 subprocess.run(['bash', '-n'], text=True, input=step['run'], check=True)
                 for path in root.rglob('*.sh'):
                     run(['bash', '-n', str(path)])
-                rule = root / f'host/pi-cicd-{project}.sudoers'
-                self.assertEqual(rule.read_text().strip(), f'k1taru ALL=(root) NOPASSWD: /usr/bin/systemctl restart {unit}'
-                                 if unit else '# No sudo grants required.')
-                if shutil.which('visudo'):
-                    run(['visudo', '-cf', str(rule)])
+                self.assertFalse(list((root / 'host').glob('*.sudoers')))
                 if kind == 'docker':
                     compose = yaml.safe_load((root / 'project/compose.deploy.yaml').read_text())
                     self.assertEqual(compose['services']['app']['ports'], [f'127.0.0.1:{port}:{port}'])

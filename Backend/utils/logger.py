@@ -30,7 +30,7 @@ from logging.handlers import RotatingFileHandler
 # ---------------------------------------------------------------------------
 # Paths — logs go to Backend/logs/, one level above this file's package dir
 # ---------------------------------------------------------------------------
-_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')
+_LOG_DIR = os.environ.get('LOG_DIR') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')
 _OPS_LOG = os.path.join(_LOG_DIR, 'raspy-monitor-ops.log')
 
 # Ensure log directory exists

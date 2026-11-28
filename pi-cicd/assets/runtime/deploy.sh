@@ -6,7 +6,18 @@ outcome=not-rolled-back
 affected=false
 candidate=
 dry_run=false
-[[ "${1:-}" != --dry-run ]] || dry_run=true
+authorized=false
+manual=false
+case "${1:-}" in
+  --dry-run) dry_run=true ;;
+  --manual)
+    [[ $# == 3 && "$KIND" != docker && -f "$3" ]]
+    manual=true
+    export TARGET_SHA="$2" RELEASE_ARCHIVE="$3" GITHUB_SHA="$2"
+    ;;
+  '') ;;
+  *) echo 'Usage: deploy.sh [--dry-run | --manual SHA /path/to/release.tgz]' >&2; exit 2 ;;
+esac
 finish() {
   local status=$?
   trap - EXIT
@@ -18,6 +29,9 @@ finish() {
     echo "::error::Deploy failed stage=$stage outcome=$outcome"
     if ! $dry_run && notify "$stage" "$outcome"; then delivered=true; else delivered=false; fi
   fi
+  if $authorized && ! $dry_run; then
+    python3 "$HERE/event.py" "$STATE/logs" "$stage" "$outcome" "$status" || echo "Could not write deployment event" >&2
+  fi
   if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     printf 'stage=%s\noutcome=%s\nnotified=%s\n' "$stage" "$outcome" "${delivered:-false}" >> "$GITHUB_OUTPUT"
   fi
@@ -28,17 +42,26 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 confirm_account
-[[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main &&
-   "${GITHUB_ACTOR:-}" == K1taru && "${GITHUB_RUN_ATTEMPT:-1}" == 1 ]]
+if $manual; then
+  [[ $(git -C "$REPO_PATH" symbolic-ref -q HEAD) == refs/heads/main &&
+     $(git -C "$REPO_PATH" rev-parse HEAD) == "$TARGET_SHA" ]]
+  unset GH_READ_TOKEN
+else
+  [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main &&
+     "${GITHUB_ACTOR:-}" == K1taru && "${GITHUB_RUN_ATTEMPT:-1}" == 1 ]]
+fi
 [[ "${TARGET_SHA:-}" =~ ^[0-9a-f]{40}$ ]]
 stage=preflight
 [[ -d "$REPO_PATH/.git" ]]
-[[ $(git -C "$REPO_PATH" remote get-url origin) == "https://github.com/K1taru/$PROJECT.git" ]]
+if ! $manual; then
+  [[ $(git -C "$REPO_PATH" remote get-url origin) == "https://github.com/K1taru/${REPO_NAME:-$PROJECT}.git" ]]
+fi
 lock
+authorized=true
 old_sha=$(read_state "$GOOD" sha)
 old_image=$(read_state "$GOOD" image)
 [[ -d "$RELEASES/$old_sha" ]]
-disk_paths=("$REPO_PATH" "$DATA_ROOT" "$RUNNER_ROOT")
+disk_paths=("$REPO_PATH" "$STATE" "$RUNNER_ROOT")
 if [[ "$KIND" == docker ]]; then
   stage=docker-daemon
   if ! docker info >/dev/null 2>&1; then
@@ -88,8 +111,12 @@ fetch_main() {
     +refs/heads/main:refs/remotes/origin/main
 }
 stage=fetch
-retry fetch_main
-head=$(git -C "$REPO_PATH" rev-parse refs/remotes/origin/main)
+if $manual; then
+  head=$(git -C "$REPO_PATH" rev-parse HEAD)
+else
+  retry fetch_main
+  head=$(git -C "$REPO_PATH" rev-parse refs/remotes/origin/main)
+fi
 if [[ "$head" != "$TARGET_SHA" ]]; then echo 'Skipped stale commit'; outcome=skipped-stale; exit 0; fi
 if [[ "$old_sha" == "$TARGET_SHA" ]]; then stage=health; health; outcome=already-current; exit 0; fi
 stage=prepare
@@ -128,10 +155,16 @@ else
   fi
 fi
 stage=recheck-main
-retry fetch_main
-head=$(git -C "$REPO_PATH" rev-parse refs/remotes/origin/main)
+if $manual; then
+  head=$(git -C "$REPO_PATH" rev-parse HEAD)
+else
+  retry fetch_main
+  head=$(git -C "$REPO_PATH" rev-parse refs/remotes/origin/main)
+fi
 if [[ "$head" != "$TARGET_SHA" ]]; then echo 'Skipped stale candidate'; outcome=skipped-stale; exit 0; fi
 
+stage=backup
+python3 "$HERE/backup.py" "$DATA_DIR" "${BACKUP_DIR:-$REPO_PATH/../../backups/$PROJECT}"
 stage=activate
 write_state "$PENDING" "$old_sha" "$old_image"
 affected=true

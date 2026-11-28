@@ -28,6 +28,10 @@ export default defineConfig(({ mode }) => {
           target: `http://localhost:${backendPort}`,
           changeOrigin: true,
         },
+        '/capabilities': {
+          target: `http://localhost:${backendPort}`,
+          changeOrigin: true,
+        },
         '/health': {
           target: `http://localhost:${backendPort}`,
           changeOrigin: true,

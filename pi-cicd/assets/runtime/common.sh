@@ -3,13 +3,14 @@ set -euo pipefail
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source "$HERE/config.env"
 umask 077
-export GITHUB_REPOSITORY="K1taru/$PROJECT" GITHUB_SHA="${TARGET_SHA:-unknown}"
+export GITHUB_REPOSITORY="K1taru/${REPO_NAME:-$PROJECT}" GITHUB_SHA="${TARGET_SHA:-unknown}"
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
-STATE="$DATA_ROOT/.pi-cicd/$PROJECT"
+STATE="$REPO_PATH/.deploy"
 RELEASES="$STATE/releases"
-CURRENT="$REPO_PATH/.pi-current"
+CURRENT="$STATE/current"
+DATA_DIR="$STATE/data"
 GOOD="$STATE/last-good.json"
 PREVIOUS="$STATE/previous.json"
 PENDING="$STATE/pending.json"
@@ -47,6 +48,10 @@ switch_release() {
 deps() (
   unset GH_READ_TOKEN NTFY_URL NTFY_TOKEN
   cd -- "$1" || exit 1
+  if [[ -n "${PREPARE_COMMAND:-}" ]]; then
+    "$PREPARE_COMMAND"
+    exit
+  fi
   case "$KIND" in
     node) npm ci --omit=dev --ignore-scripts --no-audit --no-fund ;;
     python)
@@ -79,7 +84,7 @@ compose() (
   PI_IMAGE="$2" docker compose --project-name "$PROJECT" --file "$RELEASES/$1/compose.deploy.yaml" "${@:3}"
 )
 compose_images() {
-  compose "$1" "$2" config --format json | python3 "$HERE/compose-check.py" "$2" "$DATA_ROOT/$PROJECT"
+  compose "$1" "$2" config --format json | python3 "$HERE/compose-check.py" "$2" "$DATA_DIR"
 }
 retain_images() {
   local images image index=0
@@ -93,7 +98,7 @@ restart_release() {
   if [[ "$KIND" == docker ]]; then
     compose_images "$1" "$2" >/dev/null && compose "$1" "$2" up -d --no-build --pull never --remove-orphans
   elif [[ -n "$SERVICE" ]]; then
-    sudo -n /usr/bin/systemctl restart "$SERVICE"
+    systemctl --user restart "$SERVICE"
   fi
 }
 prune_safe() {
@@ -111,4 +116,4 @@ rollback_to() {
 lock() {
   mkdir -p -- "$RELEASES" && { exec 9>"$STATE/deploy.lock"; } && flock -w 30 9
 }
-confirm_account() { [[ $(id -un) == k1taru && $(id -u) != 0 ]]; }
+confirm_account() { [[ $(id -un) == "${DEPLOY_USER:-k1taru}" && $(id -u) != 0 ]]; }

@@ -52,6 +52,8 @@ The script builds the frontend, installs Python dependencies and control scripts
 
 For verification, updates, user management, fan setup, and an optional Cloudflare tunnel, see the **[full setup guide](setup/SETUP.md)**.
 
+For the automated Raspberry Pi user service, see the [server deployment guide](setup/SERVER.md).
+
 ## How it works
 
 The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring endpoints require a JWT; device controls require an admin account and use installed scripts with configured `sudo` permissions.

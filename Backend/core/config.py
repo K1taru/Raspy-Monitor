@@ -24,3 +24,7 @@ def init_app(app):
         app_log.warning('SECRET_KEY is not set via environment variable!')
     if app.config['JWT_SECRET_KEY'] == _DEFAULT_JWT:
         app_log.warning('JWT_SECRET_KEY is not set via environment variable!')
+
+
+def hardware_controls_enabled():
+    return os.environ.get('HARDWARE_CONTROLS', 'true').lower() == 'true'

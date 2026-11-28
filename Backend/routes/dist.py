@@ -4,6 +4,10 @@ Frontend static file serving — catch-all for the built React SPA.
 import os
 from flask import Blueprint, send_from_directory, jsonify
 from datetime import datetime
+import sqlite3
+
+from core.config import hardware_controls_enabled
+from database import db_connection
 
 frontend_bp = Blueprint('frontend', __name__)
 
@@ -18,6 +22,23 @@ _FRONTEND_DIR = os.path.abspath(
 @frontend_bp.route('/health', methods=['GET'])
 def health_check():
     return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()}), 200
+
+
+@frontend_bp.route('/ready', methods=['GET'])
+def readiness():
+    if not os.path.isfile(os.path.join(_FRONTEND_DIR, 'index.html')):
+        return jsonify({'status': 'unavailable'}), 503
+    try:
+        with db_connection() as conn:
+            conn.execute('SELECT id FROM users LIMIT 1').fetchone()
+    except (OSError, sqlite3.Error):
+        return jsonify({'status': 'unavailable'}), 503
+    return jsonify({'status': 'ready'})
+
+
+@frontend_bp.route('/capabilities', methods=['GET'])
+def capabilities():
+    return jsonify({'hardware_controls': hardware_controls_enabled()})
 
 
 @frontend_bp.route('/', defaults={'path': ''})

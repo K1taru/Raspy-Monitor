@@ -2,13 +2,14 @@
 """
 Raspberry Pi System Monitor — application entry point.
 """
+import os
 from pathlib import Path
 from dotenv import load_dotenv
 # Load the shared root config before importing modules that read the environment.
 # override=True preserves values with special characters from the .env file.
-load_dotenv(Path(__file__).resolve().parent.parent / '.env', override=True)
+env_file = os.environ.get('RASPY_ENV_FILE')
+load_dotenv(env_file or Path(__file__).resolve().parent.parent / '.env', override=not env_file)
 
-import os
 from flask import Flask
 from flask_cors import CORS
 
@@ -21,6 +22,7 @@ from routes.auth import auth_bp
 from routes.metrics import metrics_bp
 from routes.system import system_bp
 from services.fan_curve import fan_boost_on_start, start_fan_controller
+from core.config import hardware_controls_enabled
 from routes.dist import frontend_bp
 
 
@@ -53,8 +55,9 @@ def create_app() -> Flask:
     # Database & background collector
     init_db()
     start_collector()
-    start_fan_controller()
-    fan_boost_on_start(duration=60)  # Turbo for first minute, then auto
+    if hardware_controls_enabled():
+        start_fan_controller()
+        fan_boost_on_start(duration=60)  # Turbo for first minute, then auto
 
     ops_log.info('=== APP STARTUP COMPLETE ===')
     return app
@@ -76,4 +79,4 @@ if __name__ == '__main__':
     else:
         app_log.warning('DEFAULT_USERS is not set. No users will be created unless the DB already has accounts.')
 
-    app.run(host='0.0.0.0', port=port, debug=debug)
+    app.run(host=os.environ.get('BIND_HOST', '0.0.0.0'), port=port, debug=debug)

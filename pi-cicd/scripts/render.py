@@ -81,15 +81,18 @@ def failure_alert(dependency, stage):
 
 def test_job(kind, upload=True):
     steps = [CHECKOUT]
-    if kind == 'node':
+    if kind in ('node', 'python'):
         steps.append({'uses': 'actions/setup-node@v4', 'with': {'node-version': "${{ vars.PI_NODE_VERSION || '22' }}"}})
-    elif kind == 'python':
+    if kind == 'python':
         steps.append({'uses': 'actions/setup-python@v5', 'with': {'python-version': "${{ vars.PI_PYTHON_VERSION || '3.12' }}"}})
-    else:
+    if kind == 'docker':
         steps.extend(DOCKER_SETUP)
     steps.append({'name': 'Test and build', 'run': 'bash scripts/pi-ci.sh',
                   'env': {'PI_PLATFORM': PLATFORM, 'PI_BUILD_PATHS': '${{ vars.PI_BUILD_PATHS }}'}})
     job = hosted(steps)
+    if kind == 'python':
+        # Fixed hosted runner names keep repository variables from selecting a Pi runner.
+        job['runs-on'] = "${{ vars.PI_ARM64_BUILD == 'true' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}"
     job['name'] = 'Hosted tests and build'
     if kind != 'docker' and upload:
         steps.append({'uses': 'actions/upload-artifact@v4', 'id': 'build', 'with': {
@@ -175,13 +178,14 @@ def caller(kind, ref, private):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--type', required=True, choices=['node', 'python', 'docker'])
-    parser.add_argument('--project', required=True, help='Lowercase GitHub repository name under K1taru')
+    parser.add_argument('--project', required=True, help='Lowercase app ID')
     parser.add_argument('--service', help='Exact systemd app unit name for Node/Python')
     parser.add_argument('--cron-app', action='store_true', help='Keep an existing application cron. No restart or sudo.')
     probe = parser.add_mutually_exclusive_group(required=True)
     probe.add_argument('--health-url', help='HTTP localhost readiness URL')
     probe.add_argument('--health-command', help='Absolute path to a trusted executable installed in the app CI tools directory')
     parser.add_argument('--container-port', type=int, help='Docker app port when different from the localhost port')
+    parser.add_argument('--repo-name', help='Exact case-sensitive GitHub repository name')
     parser.add_argument('--repo-path')
     parser.add_argument('--private', required=True, choices=['yes', 'no'])
     parser.add_argument('--template-ref', default='UNPUBLISHED')
@@ -198,11 +202,14 @@ def main():
             parser.error('only systemd apps take --service')
     elif not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.@-]*\.service', args.service or ''):
         parser.error('provide one exact systemd .service name or --cron-app')
-    repo = args.repo_path or f'/home/k1taru/srv/servers/{args.project}'
-    if not re.fullmatch(r'/home/k1taru/srv/servers/[A-Za-z0-9_.-]+', repo) or Path(repo).name in ('.', '..'):
-        parser.error('repo path must be a project directory under /home/k1taru/srv/servers/')
-    if args.health_command and args.health_command != f'/home/k1taru/srv/ci-tools/{args.project}/health-check':
-        parser.error('install the reviewed probe as /home/k1taru/srv/ci-tools/<project>/health-check')
+    repo_name = args.repo_name or args.project
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}', repo_name):
+        parser.error('invalid GitHub repository name')
+    repo = args.repo_path or f'/home/k1taru/srv/source/{repo_name}'
+    if repo != f'/home/k1taru/srv/source/{repo_name}':
+        parser.error('automatic deployment expects /home/k1taru/srv/source/<exact GitHub name>')
+    if args.health_command and args.health_command != f'{repo}/.deploy/tools/health-check':
+        parser.error('install the reviewed probe in .deploy/tools/health-check')
     try:
         url = urlsplit(args.health_url or '')
         if args.health_url and (url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port
@@ -225,18 +232,16 @@ def main():
         shared(args.out / 'ci-templates')
         runtime = project / 'scripts/pi-cicd'
         shutil.copytree(ASSETS / 'runtime', runtime)
-        config = {'PROJECT': args.project, 'KIND': args.type, 'REPO_PATH': repo, 'SERVICE': args.service or '',
+        config = {'PROJECT': args.project, 'REPO_NAME': repo_name, 'KIND': args.type, 'REPO_PATH': repo, 'SERVICE': args.service or '',
                   'HEALTH_URL': args.health_url or '', 'HEALTH_COMMAND': args.health_command or '',
-                  'DATA_ROOT': '/home/k1taru/srv/data', 'RUNNER_ROOT': '/home/k1taru/actions-runner',
+                  'BACKUP_DIR': f'/home/k1taru/srv/backups/{args.project}', 'RUNNER_ROOT': '/home/k1taru/actions-runner',
                   'MIN_FREE_KB': '2097152'}
         write(runtime / 'config.env', ''.join(f'{key}={shlex.quote(value)}\n' for key, value in config.items()))
         for name in ('runner.service', 'job-completed.sh'):
             write(args.out / 'host' / name, script(name))
-        rule = f'k1taru ALL=(root) NOPASSWD: /usr/bin/systemctl restart {args.service}\n' if args.service else '# No sudo grants required.\n'
-        write(args.out / 'host' / f'pi-cicd-{args.project}.sudoers', rule)
         if args.type == 'docker':
             service = {'image': '${PI_IMAGE:?image digest required}', 'restart': 'unless-stopped',
-                       'volumes': [f'/home/k1taru/srv/data/{args.project}:/app/data']}
+                       'volumes': [f'{repo}/.deploy/data:/app/data']}
             if url.port:
                 service['ports'] = [f'127.0.0.1:{url.port}:{args.container_port or url.port}']
             dump(project / 'compose.deploy.yaml', {'services': {'app': service}})
