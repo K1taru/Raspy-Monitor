@@ -48,7 +48,7 @@ Edit `.env` to set unique `SECRET_KEY` and `JWT_SECRET_KEY` values and at least 
 sudo bash setup/setup.sh "$(whoami)"
 ```
 
-The script builds the frontend, installs Python dependencies and control scripts, creates the database, configures a `systemd` service and its required `sudoers` rules, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `.env`) and sign in with the account you configured.
+The script builds the frontend, installs Python dependencies, creates the database, configures a `systemd` service, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `.env`) and sign in with the account you configured.
 
 For verification, updates, user management, fan setup, and an optional Cloudflare tunnel, see the **[full setup guide](setup/SETUP.md)**.
 
@@ -56,7 +56,7 @@ For the automated Raspberry Pi user service, see the [server deployment guide](s
 
 ## How it works
 
-The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring endpoints require a JWT; device controls require an admin account and use installed scripts with configured `sudo` permissions.
+The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring endpoints require a JWT; device controls require an admin account and the optional [hardware service](setup/HARDWARE.md).
 
 Fan control depends on a connected fan with a PWM interface exposed through Linux `hwmon`. Temperature and governor controls also depend on the corresponding Linux system interfaces. Auto fan mode uses an editable temperature-to-speed curve; Manual sets a fixed speed, and Turbo runs the fan at full speed.
 

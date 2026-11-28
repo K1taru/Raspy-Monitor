@@ -21,7 +21,7 @@ from services.metrics import start_collector
 from routes.auth import auth_bp
 from routes.metrics import metrics_bp
 from routes.system import system_bp
-from services.fan_curve import fan_boost_on_start, start_fan_controller
+from services.fan_curve import start_fan_controller
 from core.config import hardware_controls_enabled
 from routes.dist import frontend_bp
 
@@ -57,7 +57,6 @@ def create_app() -> Flask:
     start_collector()
     if hardware_controls_enabled():
         start_fan_controller()
-        fan_boost_on_start(duration=60)  # Turbo for first minute, then auto
 
     ops_log.info('=== APP STARTUP COMPLETE ===')
     return app

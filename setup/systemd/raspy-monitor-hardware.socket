@@ -1,0 +1,11 @@
+[Unit]
+Description=Raspy Monitor hardware control socket
+
+[Socket]
+ListenSequentialPacket=/run/raspy-monitor-hardware.sock
+SocketUser=k1taru
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=Raspy Monitor hardware control
+Requires=raspy-monitor-hardware.socket
+After=raspy-monitor-hardware.socket
+PartOf=raspy-monitor-hardware.socket
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/raspy-monitor-hardware.py k1taru
+ExecStopPost=/usr/bin/python3 -I /usr/local/libexec/raspy-monitor-hardware.py --restore
+WatchdogSec=5s
+WatchdogSignal=SIGKILL
+Restart=on-failure
+RestartSec=1s
+TimeoutStopSec=5s
+RuntimeDirectory=raspy-monitor-hardware
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0077

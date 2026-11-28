@@ -8,6 +8,7 @@ import sqlite3
 
 from core.config import hardware_controls_enabled
 from database import db_connection
+from services.hardware import hardware_available
 
 frontend_bp = Blueprint('frontend', __name__)
 
@@ -38,7 +39,7 @@ def readiness():
 
 @frontend_bp.route('/capabilities', methods=['GET'])
 def capabilities():
-    return jsonify({'hardware_controls': hardware_controls_enabled()})
+    return jsonify({'hardware_controls': hardware_controls_enabled() and hardware_available()})
 
 
 @frontend_bp.route('/', defaults={'path': ''})

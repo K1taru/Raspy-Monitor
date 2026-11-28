@@ -1,32 +1,16 @@
-"""
-Fan curve controller — software-based automatic fan speed control.
-
-Modes
------
-  auto   — Background loop reads CPU temp and sets PWM from the user's curve
-  manual — User sets speed directly via API; loop does nothing
-  turbo  — Fan locked at 100 %
-
-The hardware is always kept in manual mode (pwm1_enable = 1) so that our
-software has full authority over the PWM duty cycle.
-"""
-import os
-import subprocess
+"""Saved fan curve and short lived hardware override requests."""
 import threading
 import time
 
 from database import db_connection
+from services.hardware import HardwareError, hardware_request
 from services.metrics import get_cpu_temperature
-from utils.logger import app_log, ops_log
+from utils.logger import ops_log
 
-_FAN_CONTROL_BIN = os.environ.get(
-    'FAN_CONTROL_BIN', '/usr/local/bin/raspy-monitor-fan-control'
-)
-
-# ── Runtime state ────────────────────────────────────────────────────────────
-_fan_mode: str = 'auto'
-_last_manual_speed: int = 50  # remembered across mode switches
+_fan_mode = 'auto'
+_last_manual_speed = 50
 _mode_lock = threading.Lock()
+MIN_SPEED = 30
 
 DEFAULT_CURVE: list[dict[str, int]] = [
     {'temp': 30, 'speed': 0},
@@ -37,35 +21,6 @@ DEFAULT_CURVE: list[dict[str, int]] = [
     {'temp': 45, 'speed': 100},
 ]
 
-
-# ── Mode ─────────────────────────────────────────────────────────────────────
-
-def get_mode() -> str:
-    with _mode_lock:
-        return _fan_mode
-
-
-def get_manual_speed() -> int:
-    """Return the last-set manual speed (0–100 %)."""
-    with _mode_lock:
-        return _last_manual_speed
-
-
-def set_mode(mode: str) -> None:
-    global _fan_mode
-    if mode not in ('auto', 'manual', 'turbo'):
-        raise ValueError(f'Invalid fan mode: {mode}')
-    with _mode_lock:
-        _fan_mode = mode
-    if mode == 'turbo':
-        _write_pwm(255)
-    elif mode == 'manual':
-        # Restore the remembered manual speed immediately
-        set_manual_speed(_last_manual_speed)
-    ops_log.info('Fan mode → %s', mode)
-
-
-# ── Curve persistence ────────────────────────────────────────────────────────
 
 def get_curve() -> list[dict[str, int]]:
     """Return the saved curve from DB, or the built-in default."""
@@ -86,7 +41,9 @@ def set_curve(points: list[dict[str, int]]) -> None:
     if not 1 <= len(points) <= 10:
         raise ValueError('Curve must have 1–10 points')
     for p in points:
-        t, s = int(p['temp']), int(p['speed'])
+        if not isinstance(p, dict) or type(p.get('temp')) is not int or type(p.get('speed')) is not int:
+            raise ValueError('Curve points require integer temperature and speed')
+        t, s = p['temp'], p['speed']
         if not (0 <= t <= 110 and 0 <= s <= 100):
             raise ValueError(f'Out of range: temp={t}, speed={s}')
     with db_connection() as conn:
@@ -119,136 +76,58 @@ def interpolate_speed(temp: float, curve: list[dict[str, int]]) -> int:
     return curve[-1]['speed']
 
 
-# ── PWM helpers ──────────────────────────────────────────────────────────────
-
-def _write_pwm(value: int) -> None:
-    try:
-        subprocess.run(
-            ['sudo', _FAN_CONTROL_BIN, 'write-pwm', str(value)],
-            check=True, capture_output=True, text=True,
-        )
-    except subprocess.CalledProcessError as e:
-        ops_log.error('write-pwm %d failed: %s', value, e.stderr or str(e))
-
-
-def set_manual_speed(speed_pct: int) -> None:
-    """Apply a manual fan speed (0–100 %) and remember it."""
-    global _last_manual_speed
-    speed_pct = max(0, min(100, speed_pct))
+def get_fan_settings():
     with _mode_lock:
-        _last_manual_speed = speed_pct
-    pwm = max(0, min(255, round(speed_pct / 100 * 255)))
-    _write_pwm(pwm)
-    ops_log.info('Manual fan speed: %d%% (PWM %d)', speed_pct, pwm)
+        return {'mode': _fan_mode, 'manualSpeed': _last_manual_speed}
 
 
-def _ensure_hw_manual() -> None:
-    """Keep hardware in manual mode so our software controls PWM directly."""
-    try:
-        subprocess.run(
-            ['sudo', _FAN_CONTROL_BIN, 'write-mode', '1'],
-            check=True, capture_output=True, text=True,
-        )
-    except subprocess.CalledProcessError:
-        pass
+def _apply(mode, manual_speed):
+    speed = manual_speed
+    if mode == 'auto':
+        temperature = get_cpu_temperature()
+        if temperature is None or temperature <= 0:
+            raise HardwareError('CPU temperature is unavailable')
+        speed = interpolate_speed(temperature, get_curve())
+    elif mode == 'turbo':
+        speed = 100
+
+    hardware_request('fan_set', value=(max(MIN_SPEED, speed) * 255 + 50) // 100)
 
 
-def _disable_thermal_fan() -> None:
-    """Disable the thermal zone governor by writing mode=disabled.
-
-    On Pi 5 the firmware locks the thermal zone policy, so writing
-    'user_space' to /sys/class/thermal/thermal_zone0/policy returns EINVAL.
-    Writing 'disabled' to the 'mode' file stops the step_wise governor loop
-    entirely so it never calls set_cur_state() on the cooling device.
-
-    Without this, step_wise fires every few seconds and — due to the
-    unpatched pwm-fan bug (https://github.com/raspberrypi/linux/pull/5617)
-    — writes cur_state=0 directly to the firmware, bypassing pwm1_enable=1
-    and zeroing pwm1.  Our control loop provides equivalent thermal
-    protection in software.
-    """
-    try:
-        subprocess.run(
-            ['sudo', _FAN_CONTROL_BIN, 'disable-thermal-fan'],
-            check=True, capture_output=True, text=True,
-        )
-        ops_log.info('Kernel thermal fan management disabled')
-    except subprocess.CalledProcessError as e:
-        ops_log.warning('Could not disable thermal fan: %s', e.stderr or str(e))
+def update_fan_settings(mode=None, speed=None):
+    global _fan_mode, _last_manual_speed
+    with _mode_lock:
+        mode = _fan_mode if mode is None else mode
+        if mode not in ('auto', 'manual', 'turbo'):
+            raise ValueError('Invalid fan mode')
+        if speed is not None and (
+            mode != 'manual' or type(speed) is not int or not MIN_SPEED <= speed <= 100
+        ):
+            raise ValueError('Manual fan speed must be between 30% and 100%')
+        manual_speed = _last_manual_speed if speed is None else speed
+        _apply(mode, manual_speed)
+        _fan_mode, _last_manual_speed = mode, manual_speed
 
 
-def _enable_thermal_fan() -> None:
-    """Re-enable kernel thermal governor fan management."""
-    try:
-        subprocess.run(
-            ['sudo', _FAN_CONTROL_BIN, 'enable-thermal-fan'],
-            check=True, capture_output=True, text=True,
-        )
-        ops_log.info('Kernel thermal fan management re-enabled')
-    except subprocess.CalledProcessError as e:
-        ops_log.warning('Could not enable thermal fan: %s', e.stderr or str(e))
-
-
-# ── Background control loop ─────────────────────────────────────────────────
-
-def _control_loop() -> None:
-    ops_log.info('Fan curve controller loop started')
-    last_pwm = -1
-
+def _control_loop():
+    previous_error = None
     while True:
-        try:
-            mode = get_mode()
-
-            if mode == 'auto':
-                temp = get_cpu_temperature()
-                curve = get_curve()
-                speed_pct = interpolate_speed(temp, curve)
-                pwm = max(0, min(255, round(speed_pct / 100 * 255)))
-                if pwm != last_pwm:
-                    _write_pwm(pwm)
-                    last_pwm = pwm
-                    ops_log.debug(
-                        'Fan auto: %.1f°C → %d%% (PWM %d)', temp, speed_pct, pwm
-                    )
-
-            elif mode == 'turbo':
-                if last_pwm != 255:
-                    _write_pwm(255)
-                    last_pwm = 255
-
-            else:  # manual — user controls via API
-                last_pwm = -1  # reset so next auto switch recalculates
-
-        except Exception as e:
-            ops_log.error('Fan control loop error: %s', e)
-
-        time.sleep(3)
+        with _mode_lock:
+            try:
+                _apply(_fan_mode, _last_manual_speed)
+                if previous_error:
+                    ops_log.info('Raspy Monitor resumed fan control')
+                previous_error = None
+            except HardwareError as exc:
+                if str(exc) != previous_error:
+                    ops_log.warning('Fan override unavailable: %s', exc)
+                    try:
+                        hardware_request('fan_release')
+                    except HardwareError:
+                        pass  # The hardware service expires the lease independently.
+                previous_error = str(exc)
+        time.sleep(2)
 
 
-# ── Startup ──────────────────────────────────────────────────────────────────
-
-def start_fan_controller() -> None:
-    """Ensure hardware manual mode and start the background control loop."""
-    _ensure_hw_manual()
-    _disable_thermal_fan()
-    threading.Thread(
-        target=_control_loop, daemon=True, name='fan-controller'
-    ).start()
-
-
-def fan_boost_on_start(duration: int = 60) -> None:
-    """Run fan at 100 % for *duration* seconds on startup, then switch to auto."""
-    def _boost():
-        try:
-            set_mode('turbo')
-            app_log.info('Fan boost started — turbo for %ds', duration)
-            ops_log.info('Fan boost: turbo, duration=%ds', duration)
-            time.sleep(duration)
-            set_mode('auto')
-            app_log.info('Fan boost finished — switched to auto')
-            ops_log.info('Fan boost complete → auto')
-        except Exception as e:
-            app_log.error('Fan boost error: %s', e)
-            ops_log.error('Fan boost error: %s', e)
-
-    threading.Thread(target=_boost, daemon=True, name='fan-boost').start()
+def start_fan_controller():
+    threading.Thread(target=_control_loop, daemon=True, name='fan-controller').start()

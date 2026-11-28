@@ -20,8 +20,7 @@ ExecStart=<PROJECT_DIR>/Backend/venv/bin/python app.py
 Restart=always
 RestartSec=5
 
-# NoNewPrivileges must NOT be set — the service uses passwordless sudo
-# to call raspy-monitor-fan-control and raspy-monitor-gov-control.
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=multi-user.target

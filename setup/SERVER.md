@@ -28,7 +28,7 @@ python3 pi-cicd/scripts/bootstrap.py \
 
 Use the same port in the probe, production env and Cloudflare route. If you have a recovered database, put a verified SQLite copy at `.deploy/data/monitor.db` before starting bootstrap. Use an initial admin account when no database survived. Review `.deploy/config/.env` privately. Keep copies of secrets and data under the private backup location, since deletion or a Git clean that includes ignored files can remove the entire local deployment.
 
-Verify with `systemctl --user status raspy-monitor.service`, `curl --fail http://127.0.0.1:8001/ready`, and `journalctl --user -u raspy-monitor.service`. Check the tunnel, login, recovered history, kernel fan control and service operation after logout. Verify boot startup during the next maintenance window. The user service keeps hardware readings and disables privileged control actions.
+Verify with `systemctl --user status raspy-monitor.service`, `curl --fail http://127.0.0.1:8001/ready`, and `journalctl --user -u raspy-monitor.service`. Check the tunnel, login, recovered history, kernel fan control and service operation after logout. Verify boot startup during the next maintenance window. The user service keeps hardware readings. To opt in to administrator controls, follow the [hardware setup guide](HARDWARE.md).
 
 ## CI/CD and monitoring
 

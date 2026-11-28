@@ -9,7 +9,7 @@ function SystemControls() {
     current: '',
     available: []
   });
-  const [fan, setFan] = useState({ available: false, speed: 50, rpm: 0, mode: 'auto', manualSpeed: 50 });
+  const [fan, setFan] = useState({ available: false, speed: 50, rpm: 0, mode: 'kernel', manualSpeed: 50 });
   const [fanSpeed, setFanSpeed] = useState(50);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
@@ -178,16 +178,16 @@ function SystemControls() {
 
         <h2>Fan Control</h2>
         <p className="section-description">
-          Adjust cooling fan speed or let the system manage it automatically
+          Raspy Monitor runs the fan curve by default. Cooling returns to the Pi if fan control fails or Raspy Monitor stops.
         </p>
 
         {!fan.available ? (
           <div className="info-box">
             <AlertCircle size={20} />
             <div>
-              <p><strong>Fan PWM not detected</strong></p>
+              <p><strong>Fan control unavailable</strong></p>
               <p className="text-muted">
-                No hwmon device with PWM control was found. Ensure the fan is connected to the Pi&apos;s fan header.
+                {fan.message || 'Check the Pi fan connection and the hardware service.'}
               </p>
             </div>
           </div>
@@ -241,13 +241,13 @@ function SystemControls() {
             {/* Manual speed slider — only when in manual mode */}
             <div className={`fan-slider-group ${fan.mode !== 'manual' ? 'disabled' : ''}`}>
               <div className="slider-labels">
-                <span>0%</span>
+                <span>30%</span>
                 <span className="slider-current">{fanSpeed}%</span>
                 <span>100%</span>
               </div>
               <input
                 type="range"
-                min="0"
+                min="30"
                 max="100"
                 value={fanSpeed}
                 disabled={fan.mode !== 'manual'}
@@ -268,7 +268,7 @@ function SystemControls() {
 
           <h2>Fan Speed Curve</h2>
           <p className="section-description">
-            Set temperature → fan speed mapping. Active when fan is in Auto mode.
+            Set the fan speed for each temperature in Auto mode. Raspy Monitor runs the fan at 30% or higher.
           </p>
 
           <FanCurve />

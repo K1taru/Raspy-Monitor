@@ -42,6 +42,8 @@ if program == 'id':
 elif program == 'sleep':
     pass
 elif program == 'df':
+    if not pathlib.Path(args[-1]).exists():
+        sys.exit(1)
     print('Filesystem 1024-blocks Used Available Capacity Mounted on')
     print('fixture 10000000 500000 1 1% /' if case == 'disk' else 'fixture 10000000 500000 9000000 1% /')
 elif program == 'git':
@@ -136,6 +138,7 @@ class Fixture:
     def __init__(self, root, kind, rendered):
         self.root = root
         root.mkdir()
+        (root / 'data').mkdir()
         name, _, unit = CASE[kind]
         self.kind = kind
         self.repo = root / 'repo'
@@ -311,6 +314,19 @@ class SkillTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(f.current.resolve().name, f.old)
         self.assertIn('alert:manual-rollback:rolled-back', f.log)
+
+    def test_manual_update_without_a_runner(self):
+        f = self.fixture('node')
+        with (f.runtime / 'config.env').open('a') as config:
+            config.write(f'RUNNER_ROOT={shlex.quote(str(f.root / "missing-runner"))}\n')
+        result = subprocess.run(
+            ['bash', str(f.runtime / 'deploy.sh'), '--manual', f.new, f.env['RELEASE_ARCHIVE']],
+            env={**f.env, 'GITHUB_EVENT_NAME': ''}, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(f.outcome, 'healthy')
+        self.assertEqual(f.current.resolve().name, f.new)
+        self.assertNotIn('fetch', f.log)
 
     def test_python_dependency_and_rollback_failures(self):
         for scenario, expected in [('dependencies', 'not-rolled-back'), ('unhealthy', 'rolled-back'),

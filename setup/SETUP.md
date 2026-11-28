@@ -2,6 +2,8 @@
 
 Everything you need to get Raspy Monitor running on a Raspberry Pi (or any Linux system).
 
+For deployments under `~/srv/source/`, use the [user service guide](SERVER.md). Install optional fan, governor, and reboot controls through the [hardware service](HARDWARE.md).
+
 ---
 
 ## Before You Begin
@@ -53,10 +55,8 @@ sudo ./setup/setup.sh k1taru
 The script automatically:
 1. Builds the frontend (`npm install && npm run build`)
 2. Creates a Python venv and installs backend dependencies
-3. Installs system binaries for fan and governor control
-4. Writes a sudoers entry so the service can run privileged commands
-5. Creates, enables, and starts a systemd service
-6. Initializes the database with users from `.env`
+3. Creates and enables a systemd service
+4. Initializes the database with users from `.env` and starts the app
 
 ### Step 3 — Verify
 
@@ -78,34 +78,7 @@ http://<pi-ip>:8001
 
 ## Fan Control
 
-The service uses a software fan controller with three modes:
-
-| Mode | Description |
-|---|---|
-| **Auto** | Follows the temperature→speed curve you set in the Controls panel |
-| **Manual** | You set the speed directly with the slider |
-| **Turbo** | 100 % fan speed regardless of temperature |
-
-At startup the fan runs at full speed for 60 seconds (startup boost), then switches to Auto.
-
-```bash
-# Verify fan hardware is in software-manual mode (should print 1)
-cat /sys/class/hwmon/hwmon*/pwm1_enable
-
-# Verify thermal zone governor loop is disabled (should print: disabled)
-cat /sys/class/thermal/thermal_zone0/mode
-
-# Current PWM value (0-255)
-cat /sys/class/hwmon/hwmon*/pwm1
-
-# Fan RPM
-cat /sys/class/hwmon/hwmon*/fan1_input
-
-# Re-enable kernel thermal fan management (if you want to remove Raspy Monitor)
-sudo /usr/local/bin/raspy-monitor-fan-control enable-thermal-fan
-```
-
-Login with the credentials you set in `DEFAULT_USERS`.
+The kernel manages the fan by default. To enable administrator hardware actions on the Pi, use the [hardware service setup](HARDWARE.md).
 
 ---
 
@@ -211,8 +184,6 @@ sudo systemctl enable --now cloudflared
 - [ ] Change your password via the Control panel
 - [ ] Charts, Terminal, and Controls all work
 - [ ] Fan control is available in the Controls panel (Auto / Manual / Turbo)
-- [ ] Thermal zone governor is disabled: `cat /sys/class/thermal/thermal_zone0/mode` → `disabled`
-- [ ] `pwm1_enable` is 1 (software manual): `cat /sys/class/hwmon/hwmon*/pwm1_enable`
 
 ---
 
@@ -226,10 +197,7 @@ sudo systemctl enable --now cloudflared
 | Port already in use | `sudo lsof -i :8001`; change `PORT` in `.env` and rerun setup |
 | Login fails | Check DB: `sqlite3 Backend/database/data/monitor.db 'SELECT username, is_admin FROM users;'` |
 | Users not created | Re-run: `sed -i 's/\r$//' ~/raspy-monitor/setup/init-users.sh && chmod +x ~/raspy-monitor/setup/init-users.sh && cd ~/raspy-monitor && setup/init-users.sh` |
-| Governor/fan control fails | Check: `sudo -l \| grep raspy-monitor`; verify `/etc/sudoers.d/raspy-monitor` exists |
 | Fan not detected | Check: `ls /sys/class/hwmon/hwmon*/pwm1` — Pi 5 fan must be in the fan header |
-| Fan reverts to kernel control | Check thermal mode: `cat /sys/class/thermal/thermal_zone0/mode` should be `disabled`; restart the service if not |
-| `pwm1_enable` shows 2 after restart | Startup boost hasn't finished yet (normal for ~60s after boot); check mode via Controls panel |
 | Fan curve not saving | Check DB: `sqlite3 ~/raspy-monitor/Backend/database/data/monitor.db 'SELECT * FROM fan_curve;'` |
 | Frontend shows 404 | Rebuild: `cd ~/raspy-monitor/Frontend && npm install && npm run build` |
 | Python import errors | Recreate venv: `rm -rf Backend/venv && python3 -m venv Backend/venv && Backend/venv/bin/pip install -r Backend/requirements.txt` |

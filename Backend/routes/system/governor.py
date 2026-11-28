@@ -1,10 +1,9 @@
 """
 CPU performance profile routes — /system/governor  (admin only)
 """
-import os
-import subprocess
 from flask import Blueprint, jsonify, request
 
+from services.hardware import HardwareError, hardware_request
 from utils.decorators import admin_required
 from utils.logger import ops_log
 
@@ -12,7 +11,6 @@ governor_bp = Blueprint('system_governor', __name__)
 
 _GOVERNOR_PATH   = '/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'
 _AVAILABLE_PATH  = '/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors'
-_GOV_CONTROL_BIN = os.environ.get('GOV_CONTROL_BIN', '/usr/local/bin/raspy-monitor-gov-control')
 
 
 @governor_bp.route('/governor', methods=['GET', 'POST'])
@@ -31,8 +29,9 @@ def cpu_governor():
             return jsonify({'error': str(e)}), 500
 
     # POST
-    governor = (request.get_json() or {}).get('governor')
-    if not governor:
+    data = request.get_json(silent=True)
+    governor = data.get('governor') if isinstance(data, dict) else None
+    if not isinstance(governor, str) or not governor:
         return jsonify({'error': 'Governor required'}), 400
 
     ops_log.info('Governor change requested: %s', governor)
@@ -43,13 +42,9 @@ def cpu_governor():
         if governor not in available:
             return jsonify({'error': f'Invalid governor: {governor}'}), 400
 
-        subprocess.run(
-            ['sudo', _GOV_CONTROL_BIN, governor],
-            capture_output=True, text=True, check=True,
-        )
+        hardware_request('governor', value=governor)
         ops_log.info('CPU governor changed to "%s"', governor)
         return jsonify({'message': f'Governor set to {governor}'}), 200
-    except (OSError, subprocess.CalledProcessError) as e:
-        err = getattr(e, 'stderr', None) or str(e)
-        ops_log.error('Failed to set governor to "%s": %s', governor, err)
-        return jsonify({'error': err}), 500
+    except (OSError, HardwareError) as exc:
+        ops_log.error('Failed to set governor: %s', exc)
+        return jsonify({'error': str(exc)}), 503

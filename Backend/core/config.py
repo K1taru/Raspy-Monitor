@@ -27,4 +27,4 @@ def init_app(app):
 
 
 def hardware_controls_enabled():
-    return os.environ.get('HARDWARE_CONTROLS', 'true').lower() == 'true'
+    return os.environ.get('HARDWARE_CONTROLS', 'false').lower() == 'true'

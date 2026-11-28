@@ -61,7 +61,10 @@ authorized=true
 old_sha=$(read_state "$GOOD" sha)
 old_image=$(read_state "$GOOD" image)
 [[ -d "$RELEASES/$old_sha" ]]
-disk_paths=("$REPO_PATH" "$STATE" "$RUNNER_ROOT")
+disk_paths=("$REPO_PATH" "$STATE")
+if ! $manual; then
+  disk_paths+=("$RUNNER_ROOT")
+fi
 if [[ "$KIND" == docker ]]; then
   stage=docker-daemon
   if ! docker info >/dev/null 2>&1; then
