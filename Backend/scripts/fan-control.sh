@@ -2,7 +2,7 @@
 # raspy-monitor-fan-control — privileged wrapper for Pi fan PWM control
 #
 # Install with:
-#   sudo install -m 0755 backend/scripts/fan-control.sh /usr/local/bin/raspy-monitor-fan-control
+#   sudo install -m 0755 Backend/scripts/fan-control.sh /usr/local/bin/raspy-monitor-fan-control
 #   (setup.sh does this automatically)
 #
 # Usage:

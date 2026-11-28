@@ -2,10 +2,11 @@
 """
 Raspberry Pi System Monitor — application entry point.
 """
+from pathlib import Path
 from dotenv import load_dotenv
-load_dotenv(override=True)  # Must run before any os.environ access; override=True
-                             # ensures python-dotenv values win over systemd EnvironmentFile
-                             # (systemd mangles special chars like ! in passwords)
+# Load the shared root config before importing modules that read the environment.
+# override=True preserves values with special characters from the .env file.
+load_dotenv(Path(__file__).resolve().parent.parent / '.env', override=True)
 
 import os
 from flask import Flask

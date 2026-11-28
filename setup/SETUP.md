@@ -26,11 +26,11 @@ git clone <your-repo-url> ~/raspy-monitor
 cd ~/raspy-monitor
 
 # Create your .env from the template
-cp backend/.env.example backend/.env
-nano backend/.env
+cp .env.example .env
+nano .env
 ```
 
-At minimum, set these in `backend/.env`:
+At minimum, set these in `.env`:
 
 ```dotenv
 SECRET_KEY=<run: python3 -c "import secrets; print(secrets.token_hex(32))">
@@ -68,7 +68,7 @@ sudo systemctl status raspy-monitor
 sudo journalctl -u raspy-monitor -f
 
 # Verbose ops log (separate from journalctl — tracks every DB/API action)
-tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
+tail -f ~/raspy-monitor/Backend/logs/raspy-monitor-ops.log
 
 # Open in browser
 http://<pi-ip>:8001
@@ -122,10 +122,10 @@ sudo systemctl status raspy-monitor
 sudo journalctl -u raspy-monitor -f
 
 # Verbose ops log (DB calls, logins, fan/governor changes, metrics)
-tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
+tail -f ~/raspy-monitor/Backend/logs/raspy-monitor-ops.log
 
 # Check what users are in the database
-sqlite3 ~/raspy-monitor/backend/monitor.db 'SELECT username, is_admin FROM users;'
+sqlite3 ~/raspy-monitor/Backend/database/data/monitor.db 'SELECT username, is_admin FROM users;'
 
 # SSH into the Pi
 ssh k1taru@raspy.local
@@ -170,7 +170,7 @@ If you want genuinely separate instances (different ports, isolated DB), deploy
 the repo to separate directories and give each its own `.env` with a different
 `PORT`. Then re-run setup for each user.
 
-> Make sure each instance's `backend/.env` has a different `PORT`.
+> Make sure each instance's `.env` has a different `PORT`.
 
 ---
 
@@ -224,30 +224,53 @@ sudo systemctl enable --now cloudflared
 | `npm: command not found` during setup | Install Node.js: `curl -fsSL https://deb.nodesource.com/setup_lts.x \| sudo -E bash - && sudo apt-get install -y nodejs` |
 | Service won't start | `sudo journalctl -u raspy-monitor -n 50 --no-pager` |
 | Port already in use | `sudo lsof -i :8001`; change `PORT` in `.env` and rerun setup |
-| Login fails | Check DB: `sqlite3 backend/monitor.db 'SELECT username, is_admin FROM users;'` |
+| Login fails | Check DB: `sqlite3 Backend/database/data/monitor.db 'SELECT username, is_admin FROM users;'` |
 | Users not created | Re-run: `sed -i 's/\r$//' ~/raspy-monitor/setup/init-users.sh && chmod +x ~/raspy-monitor/setup/init-users.sh && cd ~/raspy-monitor && setup/init-users.sh` |
 | Governor/fan control fails | Check: `sudo -l \| grep raspy-monitor`; verify `/etc/sudoers.d/raspy-monitor` exists |
 | Fan not detected | Check: `ls /sys/class/hwmon/hwmon*/pwm1` — Pi 5 fan must be in the fan header |
 | Fan reverts to kernel control | Check thermal mode: `cat /sys/class/thermal/thermal_zone0/mode` should be `disabled`; restart the service if not |
 | `pwm1_enable` shows 2 after restart | Startup boost hasn't finished yet (normal for ~60s after boot); check mode via Controls panel |
-| Fan curve not saving | Check DB: `sqlite3 ~/raspy-monitor/backend/monitor.db 'SELECT * FROM fan_curve;'` |
-| Frontend shows 404 | Rebuild: `cd ~/raspy-monitor/frontend && npm install && npm run build` |
-| Python import errors | Recreate venv: `rm -rf backend/venv && python3 -m venv backend/venv && backend/venv/bin/pip install -r backend/requirements.txt` |
+| Fan curve not saving | Check DB: `sqlite3 ~/raspy-monitor/Backend/database/data/monitor.db 'SELECT * FROM fan_curve;'` |
+| Frontend shows 404 | Rebuild: `cd ~/raspy-monitor/Frontend && npm install && npm run build` |
+| Python import errors | Recreate venv: `rm -rf Backend/venv && python3 -m venv Backend/venv && Backend/venv/bin/pip install -r Backend/requirements.txt` |
 | WebSocket disconnects | Verify `CORS_ORIGINS` in `.env` includes your domain |
 
 ---
 
 ## Updating
 
+### First update from lowercase directories
+
+The old `.env` and database are ignored by Git, so a pull cannot move them.
+Stop the service and move the local data before running setup:
+
+```bash
+sudo systemctl stop raspy-monitor
+cd ~/raspy-monitor
+git pull --ff-only
+mv backend/.env .env
+mkdir -p Backend/database/data
+if [ -d backend/database/data ]; then
+  cp -a backend/database/data/. Backend/database/data/
+fi
+sudo bash setup/setup.sh "$(whoami)"
+```
+
+If `DB_PATH` or `FRONTEND_DIR` in `.env` points into a lowercase directory,
+update that path before running setup. After verifying login and history, you
+can remove any leftover lowercase directories.
+
+### Later updates
+
 ```bash
 cd ~/raspy-monitor
 git pull
 
 # Reinstall backend deps if requirements changed
-backend/venv/bin/pip install -r backend/requirements.txt
+Backend/venv/bin/pip install -r Backend/requirements.txt
 
 # Rebuild frontend if UI changed
-cd frontend && npm install && npm run build && cd ..
+cd Frontend && npm install && npm run build && cd ..
 
 # Restart the service
 sudo systemctl restart raspy-monitor
@@ -270,8 +293,8 @@ setup/init-users.sh --reset
 
 ```bash
 # What someone else runs after cloning:
-cp backend/.env.example backend/.env
-nano backend/.env   # fill in secrets and users
+cp .env.example .env
+nano .env   # fill in secrets and users
 sed -i 's/\r$//' setup/setup.sh && chmod +x setup/setup.sh
 sudo ./setup/setup.sh <their-username>
 ```

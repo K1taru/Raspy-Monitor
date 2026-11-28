@@ -6,7 +6,7 @@ Two loggers are configured so you can monitor them independently:
   1. 'app'  — prints to STDOUT (visible via journalctl -u raspy-monitor-*)
              Purpose: high-level startup messages, warnings, errors.
 
-  2. 'ops'  — writes to  backend/logs/raspy-monitor-ops.log  (rotated, 5 × 2 MB)
+  2. 'ops'  — writes to  Backend/logs/raspy-monitor-ops.log  (rotated, 5 × 2 MB)
              Purpose: verbose trace of every significant action — DB calls,
              user creation, login attempts, fan/governor changes, metrics
              collection, etc.
@@ -20,7 +20,7 @@ Usage in any module:
 
 Monitor the ops log separately with:
 
-    tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
+    tail -f ~/raspy-monitor/Backend/logs/raspy-monitor-ops.log
 """
 
 import logging
@@ -28,7 +28,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 # ---------------------------------------------------------------------------
-# Paths — logs go to backend/logs/, one level above this file's package dir
+# Paths — logs go to Backend/logs/, one level above this file's package dir
 # ---------------------------------------------------------------------------
 _LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')
 _OPS_LOG = os.path.join(_LOG_DIR, 'raspy-monitor-ops.log')

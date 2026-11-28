@@ -39,16 +39,16 @@ The automated setup targets a Linux system with `systemd` and `sudo`. You need G
 ```bash
 git clone https://github.com/K1taru/Raspy-Monitor.git ~/raspy-monitor
 cd ~/raspy-monitor
-cp backend/.env.example backend/.env
+cp .env.example .env
 ```
 
-Edit `backend/.env` to set unique `SECRET_KEY` and `JWT_SECRET_KEY` values and at least one `DEFAULT_USERS` account. The template documents the format and optional paths. Then run:
+Edit `.env` to set unique `SECRET_KEY` and `JWT_SECRET_KEY` values and at least one `DEFAULT_USERS` account. The template documents the format and optional paths. Then run:
 
 ```bash
 sudo bash setup/setup.sh "$(whoami)"
 ```
 
-The script builds the frontend, installs Python dependencies and control scripts, creates the database, configures a `systemd` service and its required `sudoers` rules, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `backend/.env`) and sign in with the account you configured.
+The script builds the frontend, installs Python dependencies and control scripts, creates the database, configures a `systemd` service and its required `sudoers` rules, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `.env`) and sign in with the account you configured.
 
 For verification, updates, user management, fan setup, and an optional Cloudflare tunnel, see the **[full setup guide](setup/SETUP.md)**.
 
@@ -58,7 +58,7 @@ The Flask app serves the built React frontend and reads live system data through
 
 Fan control depends on a connected fan with a PWM interface exposed through Linux `hwmon`. Temperature and governor controls also depend on the corresponding Linux system interfaces. Auto fan mode uses an editable temperature-to-speed curve; Manual sets a fixed speed, and Turbo runs the fan at full speed.
 
-The main code lives in [`frontend/src`](frontend/src), [`backend/routes`](backend/routes), and [`backend/services`](backend/services). Configuration is documented in [`backend/.env.example`](backend/.env.example).
+The main code lives in [`Frontend/src`](Frontend/src), [`Backend/routes`](Backend/routes), and [`Backend/services`](Backend/services). Configuration is documented in [`.env.example`](.env.example).
 
 ## License
 

@@ -20,7 +20,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-BACKEND_DIR="$PROJECT_ROOT/backend"
+BACKEND_DIR="$PROJECT_ROOT/Backend"
 
 if [ ! -d "$BACKEND_DIR" ]; then
     echo "ERROR: Backend directory not found at $BACKEND_DIR" >&2
@@ -30,8 +30,8 @@ fi
 cd "$BACKEND_DIR"
 
 # Load environment
-if [ ! -f ".env" ]; then
-    echo "ERROR: .env file not found in $BACKEND_DIR" >&2
+if [ ! -f "$PROJECT_ROOT/.env" ]; then
+    echo "ERROR: .env file not found in $PROJECT_ROOT" >&2
     echo "Copy .env.example to .env and fill in your values" >&2
     exit 1
 fi
@@ -51,7 +51,7 @@ if [ "$1" = "--reset" ]; then
     echo "[warn] --reset flag set: will delete existing database"
 fi
 
-python3 << 'PYTHON_SCRIPT'
+python3 - "$RESET" << 'PYTHON_SCRIPT'
 import os
 import sys
 import sqlite3
@@ -60,10 +60,11 @@ from werkzeug.security import generate_password_hash
 
 # Load .env
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(Path.cwd().parent / '.env')
 
 RESET = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-DB_PATH = os.environ.get('DB_PATH', 'monitor.db')
+from database.db import DB_PATH
+from database import init_db
 
 # Delete if --reset
 if RESET:
@@ -74,7 +75,6 @@ if RESET:
         print(f"[info] Database does not exist, will be created fresh")
 
 # Import and run init_db (creates tables and users)
-from database import init_db
 init_db()
 
 print("[info] Database initialized successfully")

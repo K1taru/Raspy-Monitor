@@ -10,7 +10,7 @@ frontend_bp = Blueprint('frontend', __name__)
 _FRONTEND_DIR = os.path.abspath(
     os.environ.get(
         'FRONTEND_DIR',
-        os.path.join(os.path.dirname(__file__), '../../frontend/dist'),
+        os.path.join(os.path.dirname(__file__), '../../Frontend/dist'),
     )
 )
 

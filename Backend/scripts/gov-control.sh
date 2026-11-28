@@ -2,7 +2,7 @@
 # raspy-monitor-gov-control — privileged wrapper for CPU governor writes
 #
 # Install with:
-#   sudo install -m 0755 backend/scripts/gov-control.sh /usr/local/bin/raspy-monitor-gov-control
+#   sudo install -m 0755 Backend/scripts/gov-control.sh /usr/local/bin/raspy-monitor-gov-control
 #   (setup.sh does this automatically)
 #
 # Usage:

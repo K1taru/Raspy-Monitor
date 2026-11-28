@@ -7,7 +7,7 @@
 # Usage:
 #   sudo ./setup.sh <username>
 #
-# All paths are read from backend/.env so you can override them there.
+# All paths are read from .env so you can override them there.
 # Configurable env vars (with their defaults):
 #   FAN_CONTROL_BIN   /usr/local/bin/raspy-monitor-fan-control
 #   GOV_CONTROL_BIN   /usr/local/bin/raspy-monitor-gov-control
@@ -40,7 +40,7 @@ fi
 # ---------------------------------------------------------------------------
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DEFAULT_PROJECT_DIR=$(dirname "$SCRIPT_DIR")
-ENV_FILE="$DEFAULT_PROJECT_DIR/backend/.env"
+ENV_FILE="$DEFAULT_PROJECT_DIR/.env"
 if [ -f "$ENV_FILE" ]; then
     # Export only lines that look like KEY=VALUE (skip comments and blanks)
     set -a
@@ -49,7 +49,7 @@ if [ -f "$ENV_FILE" ]; then
     set +a
 else
     echo "ERROR: .env not found at $ENV_FILE" >&2
-    echo "       Copy backend/.env.example to backend/.env and fill in your values" >&2
+    echo "       Copy .env.example to .env and fill in your values" >&2
     exit 1
 fi
 
@@ -57,8 +57,8 @@ fi
 # Resolve paths (env overrides take priority, defaults derived from username)
 # ---------------------------------------------------------------------------
 PROJECT_DIR="${PROJECT_DIR:-$DEFAULT_PROJECT_DIR}"
-BACKEND_DIR="$PROJECT_DIR/backend"
-FRONTEND_DIR="$PROJECT_DIR/frontend"
+BACKEND_DIR="$PROJECT_DIR/Backend"
+FRONTEND_DIR="$PROJECT_DIR/Frontend"
 FAN_CONTROL_BIN="${FAN_CONTROL_BIN:-/usr/local/bin/raspy-monitor-fan-control}"
 GOV_CONTROL_BIN="${GOV_CONTROL_BIN:-/usr/local/bin/raspy-monitor-gov-control}"
 PORT="${PORT:-8001}"
@@ -85,7 +85,7 @@ cd "$PROJECT_DIR"
 
 # Ensure all setup scripts are executable (handles Windows CRLF line endings)
 sed -i 's/\r$//' setup/setup.sh setup/init-users.sh
-sed -i 's/\r$//' backend/scripts/fan-control.sh backend/scripts/gov-control.sh
+sed -i 's/\r$//' Backend/scripts/fan-control.sh Backend/scripts/gov-control.sh
 chmod +x setup/setup.sh setup/init-users.sh
 
 # ========================================
@@ -161,7 +161,7 @@ After=network.target
 Type=simple
 User=$USERNAME
 WorkingDirectory=$BACKEND_DIR
-EnvironmentFile=$BACKEND_DIR/.env
+EnvironmentFile=$PROJECT_DIR/.env
 ExecStart=$BACKEND_DIR/venv/bin/python app.py
 Restart=always
 RestartSec=5
@@ -182,7 +182,7 @@ cd "$BACKEND_DIR"
 sudo -u "$USERNAME" "$BACKEND_DIR/venv/bin/python" - << 'PY'
 import os
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.getcwd()), '.env'))
 from database import init_db
 init_db()
 print("[ok] init_db() completed")
