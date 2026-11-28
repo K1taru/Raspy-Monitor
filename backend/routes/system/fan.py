@@ -19,7 +19,7 @@ from services.fan_curve import (
 
 fan_bp = Blueprint('system_fan', __name__)
 
-_HWMON_CACHE = '/run/pi-monitor-fan-hwmon'
+_HWMON_CACHE = '/run/raspy-monitor-fan-hwmon'
 
 # Module-level cache — populated once, revalidated only when the path disappears.
 _fan_hwmon_cached: str | None = None

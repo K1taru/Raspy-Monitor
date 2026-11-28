@@ -1,14 +1,14 @@
-# pi-monitor.service — Reference template
+# raspy-monitor.service — Reference template
 #
 # This file shows the structure of the service unit that setup.sh generates.
-# setup.sh writes the actual file to /etc/systemd/system/pi-monitor.service
+# setup.sh writes the actual file to /etc/systemd/system/raspy-monitor.service
 # with all variables filled in from backend/.env and the username argument.
 #
 # You do NOT need to edit or install this file manually.
 # Run:  sudo setup/setup.sh <username>
 
 [Unit]
-Description=Pi Monitor Backend
+Description=Raspy Monitor Backend
 After=network.target
 
 [Service]
@@ -21,7 +21,7 @@ Restart=always
 RestartSec=5
 
 # NoNewPrivileges must NOT be set — the service uses passwordless sudo
-# to call pi-monitor-fan-control and pi-monitor-gov-control.
+# to call raspy-monitor-fan-control and raspy-monitor-gov-control.
 
 [Install]
 WantedBy=multi-user.target

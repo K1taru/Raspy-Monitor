@@ -1,12 +1,12 @@
 """
-Centralised logging for Pi Monitor.
+Centralised logging for Raspy Monitor.
 
 Two loggers are configured so you can monitor them independently:
 
-  1. 'app'  — prints to STDOUT (visible via journalctl -u pi-monitor-*)
+  1. 'app'  — prints to STDOUT (visible via journalctl -u raspy-monitor-*)
              Purpose: high-level startup messages, warnings, errors.
 
-  2. 'ops'  — writes to  backend/logs/pi-monitor-ops.log  (rotated, 5 × 2 MB)
+  2. 'ops'  — writes to  backend/logs/raspy-monitor-ops.log  (rotated, 5 × 2 MB)
              Purpose: verbose trace of every significant action — DB calls,
              user creation, login attempts, fan/governor changes, metrics
              collection, etc.
@@ -20,7 +20,7 @@ Usage in any module:
 
 Monitor the ops log separately with:
 
-    tail -f ~/pi-monitor/backend/logs/pi-monitor-ops.log
+    tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
 """
 
 import logging
@@ -31,7 +31,7 @@ from logging.handlers import RotatingFileHandler
 # Paths — logs go to backend/logs/, one level above this file's package dir
 # ---------------------------------------------------------------------------
 _LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'logs')
-_OPS_LOG = os.path.join(_LOG_DIR, 'pi-monitor-ops.log')
+_OPS_LOG = os.path.join(_LOG_DIR, 'raspy-monitor-ops.log')
 
 # Ensure log directory exists
 os.makedirs(_LOG_DIR, exist_ok=True)
@@ -61,7 +61,7 @@ app_log.addHandler(_stdout_handler)
 app_log.propagate = False
 
 # ---------------------------------------------------------------------------
-# Ops logger  →  rotating file  (tail -f logs/pi-monitor-ops.log)
+# Ops logger  →  rotating file  (tail -f logs/raspy-monitor-ops.log)
 # ---------------------------------------------------------------------------
 ops_log = logging.getLogger('ops')
 ops_log.setLevel(logging.DEBUG)

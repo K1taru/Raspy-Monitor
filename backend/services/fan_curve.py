@@ -20,7 +20,7 @@ from services.metrics import get_cpu_temperature
 from utils.logger import app_log, ops_log
 
 _FAN_CONTROL_BIN = os.environ.get(
-    'FAN_CONTROL_BIN', '/usr/local/bin/pi-monitor-fan-control'
+    'FAN_CONTROL_BIN', '/usr/local/bin/raspy-monitor-fan-control'
 )
 
 # ── Runtime state ────────────────────────────────────────────────────────────

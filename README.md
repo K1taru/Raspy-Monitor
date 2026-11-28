@@ -1,12 +1,12 @@
-# Pi Monitor
+# Raspy Monitor
 
 **System health, performance history, and cooling controls in one web app.**
 
-Pi Monitor helps Raspberry Pi owners keep an eye on the small computers running their websites, home servers, and personal projects. It shows how hard the device is working, how hot it is getting, and how much memory and storage are in use. Recent history and a list of running programs help owners investigate slowdowns, while administrator controls let them adjust cooling and performance from the browser. Designed for the Raspberry Pi 5, it runs on the device being monitored.
+Raspy Monitor helps Raspberry Pi owners keep an eye on the small computers running their websites, home servers, and personal projects. It shows how hard the device is working, how hot it is getting, and how much memory and storage are in use. Recent history and a list of running programs help owners investigate slowdowns, while administrator controls let them adjust cooling and performance from the browser. Designed for the Raspberry Pi 5, it runs on the device being monitored.
 
 [Get started](#getting-started) · [Read the setup guide](setup/SETUP.md)
 
-## What Pi Monitor does
+## What Raspy Monitor does
 
 - **Check device health:** See temperature, processor activity, memory and storage use, network totals, and how long the Pi has been running.
 - **Look back at trends:** Compare temperature and resource use over the last 1, 6, or 24 hours to see how conditions have changed.
@@ -37,8 +37,8 @@ Pi Monitor helps Raspberry Pi owners keep an eye on the small computers running 
 The automated setup targets a Linux system with `systemd` and `sudo`. You need Git, Node.js and npm, and Python 3.10 or newer with virtual environment support. Raspberry Pi 5 hardware is needed for the intended fan-control setup.
 
 ```bash
-git clone https://github.com/K1taru/pi-monitor.git ~/pi-monitor
-cd ~/pi-monitor
+git clone https://github.com/K1taru/Raspy-Monitor.git ~/raspy-monitor
+cd ~/raspy-monitor
 cp backend/.env.example backend/.env
 ```
 

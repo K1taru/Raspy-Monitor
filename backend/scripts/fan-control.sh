@@ -1,26 +1,26 @@
 #!/bin/bash
-# pi-monitor-fan-control — privileged wrapper for Pi fan PWM control
+# raspy-monitor-fan-control — privileged wrapper for Pi fan PWM control
 #
 # Install with:
-#   sudo install -m 0755 backend/scripts/fan-control.sh /usr/local/bin/pi-monitor-fan-control
+#   sudo install -m 0755 backend/scripts/fan-control.sh /usr/local/bin/raspy-monitor-fan-control
 #   (setup.sh does this automatically)
 #
 # Usage:
-#   pi-monitor-fan-control write-pwm <0-255>
-#   pi-monitor-fan-control write-mode <0|1|2>    (0=off, 1=manual, 2=auto)
-#   pi-monitor-fan-control read-pwm
-#   pi-monitor-fan-control read-mode
-#   pi-monitor-fan-control read-rpm
-#   pi-monitor-fan-control disable-thermal-fan
-#   pi-monitor-fan-control enable-thermal-fan
+#   raspy-monitor-fan-control write-pwm <0-255>
+#   raspy-monitor-fan-control write-mode <0|1|2>    (0=off, 1=manual, 2=auto)
+#   raspy-monitor-fan-control read-pwm
+#   raspy-monitor-fan-control read-mode
+#   raspy-monitor-fan-control read-rpm
+#   raspy-monitor-fan-control disable-thermal-fan
+#   raspy-monitor-fan-control enable-thermal-fan
 #
 # The hwmon index (hwmon0/hwmon1/hwmon2) is discovered once and cached to
-# /run/pi-monitor-fan-hwmon.  The cache is re-validated on every invocation and
+# /run/raspy-monitor-fan-hwmon.  The cache is re-validated on every invocation and
 # re-scanned only if the cached path no longer has pwm1 (e.g. after reboot).
 
 set -e
 
-_HWMON_CACHE=/run/pi-monitor-fan-hwmon
+_HWMON_CACHE=/run/raspy-monitor-fan-hwmon
 
 # ---------------------------------------------------------------------------
 # Resolve the hwmon directory — check cache first, scan only when needed.
@@ -94,10 +94,10 @@ case "$1" in
         #
         # Our software control loop provides equivalent thermal protection.
         _ZONE=/sys/class/thermal/thermal_zone0
-        _MODE_BACKUP=/run/pi-monitor-thermal-mode-backup
+        _MODE_BACKUP=/run/raspy-monitor-thermal-mode-backup
 
         # Clean up leftovers from previous (trip-point / policy) approaches
-        rm -f /run/pi-monitor-trip-backup /run/pi-monitor-thermal-policy-backup
+        rm -f /run/raspy-monitor-trip-backup /run/raspy-monitor-thermal-policy-backup
 
         if [ -f "$_ZONE/mode" ]; then
             cat "$_ZONE/mode" > "$_MODE_BACKUP"
@@ -106,7 +106,7 @@ case "$1" in
         ;;
     enable-thermal-fan)
         # Re-enable the thermal zone governor.
-        _MODE_BACKUP=/run/pi-monitor-thermal-mode-backup
+        _MODE_BACKUP=/run/raspy-monitor-thermal-mode-backup
         _ZONE=/sys/class/thermal/thermal_zone0
         if [ -f "$_MODE_BACKUP" ]; then
             orig=$(cat "$_MODE_BACKUP")
@@ -117,7 +117,7 @@ case "$1" in
         fi
         ;;
     *)
-        echo "Usage: pi-monitor-fan-control write-pwm <0-255> | write-mode <0|1|2> | read-pwm | read-mode | read-rpm | disable-thermal-fan | enable-thermal-fan" >&2
+        echo "Usage: raspy-monitor-fan-control write-pwm <0-255> | write-mode <0|1|2> | read-pwm | read-mode | read-rpm | disable-thermal-fan | enable-thermal-fan" >&2
         exit 1
         ;;
 esac

@@ -1,6 +1,6 @@
-# Pi Monitor — Setup Guide
+# Raspy Monitor — Setup Guide
 
-Everything you need to get Pi Monitor running on a Raspberry Pi (or any Linux system).
+Everything you need to get Raspy Monitor running on a Raspberry Pi (or any Linux system).
 
 ---
 
@@ -22,8 +22,8 @@ Make sure these are installed on your Pi:
 
 ```bash
 # Clone the repo into your home directory
-git clone <your-repo-url> ~/pi-monitor
-cd ~/pi-monitor
+git clone <your-repo-url> ~/raspy-monitor
+cd ~/raspy-monitor
 
 # Create your .env from the template
 cp backend/.env.example backend/.env
@@ -42,7 +42,7 @@ DEFAULT_USERS="yourusername:yourpassword:1"
 ### Step 2 — Run setup
 
 ```bash
-cd ~/pi-monitor
+cd ~/raspy-monitor
 git pull
 sed -i 's/\r$//' setup/setup.sh && chmod +x setup/setup.sh
 sudo ./setup/setup.sh k1taru
@@ -62,13 +62,13 @@ The script automatically:
 
 ```bash
 # Check service is running
-sudo systemctl status pi-monitor
+sudo systemctl status raspy-monitor
 
 # Watch live logs
-sudo journalctl -u pi-monitor -f
+sudo journalctl -u raspy-monitor -f
 
 # Verbose ops log (separate from journalctl — tracks every DB/API action)
-tail -f ~/pi-monitor/backend/logs/pi-monitor-ops.log
+tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
 
 # Open in browser
 http://<pi-ip>:8001
@@ -101,8 +101,8 @@ cat /sys/class/hwmon/hwmon*/pwm1
 # Fan RPM
 cat /sys/class/hwmon/hwmon*/fan1_input
 
-# Re-enable kernel thermal fan management (if you want to remove Pi Monitor)
-sudo /usr/local/bin/pi-monitor-fan-control enable-thermal-fan
+# Re-enable kernel thermal fan management (if you want to remove Raspy Monitor)
+sudo /usr/local/bin/raspy-monitor-fan-control enable-thermal-fan
 ```
 
 Login with the credentials you set in `DEFAULT_USERS`.
@@ -113,19 +113,19 @@ Login with the credentials you set in `DEFAULT_USERS`.
 
 ```bash
 # Service control
-sudo systemctl start pi-monitor
-sudo systemctl stop pi-monitor
-sudo systemctl restart pi-monitor
-sudo systemctl status pi-monitor
+sudo systemctl start raspy-monitor
+sudo systemctl stop raspy-monitor
+sudo systemctl restart raspy-monitor
+sudo systemctl status raspy-monitor
 
 # Live logs
-sudo journalctl -u pi-monitor -f
+sudo journalctl -u raspy-monitor -f
 
 # Verbose ops log (DB calls, logins, fan/governor changes, metrics)
-tail -f ~/pi-monitor/backend/logs/pi-monitor-ops.log
+tail -f ~/raspy-monitor/backend/logs/raspy-monitor-ops.log
 
 # Check what users are in the database
-sqlite3 ~/pi-monitor/backend/monitor.db 'SELECT username, is_admin FROM users;'
+sqlite3 ~/raspy-monitor/backend/monitor.db 'SELECT username, is_admin FROM users;'
 
 # SSH into the Pi
 ssh k1taru@raspy.local
@@ -137,14 +137,14 @@ ssh k1taru@raspy.local
 
 **Reinitialize users from `.env`** (safe, won't delete existing users):
 ```bash
-sed -i 's/\r$//' ~/pi-monitor/setup/init-users.sh && chmod +x ~/pi-monitor/setup/init-users.sh
-cd ~/pi-monitor && setup/init-users.sh
+sed -i 's/\r$//' ~/raspy-monitor/setup/init-users.sh && chmod +x ~/raspy-monitor/setup/init-users.sh
+cd ~/raspy-monitor && setup/init-users.sh
 ```
 
 **Wipe and recreate all users from `.env`**:
 ```bash
-sed -i 's/\r$//' ~/pi-monitor/setup/init-users.sh && chmod +x ~/pi-monitor/setup/init-users.sh
-cd ~/pi-monitor && setup/init-users.sh --reset
+sed -i 's/\r$//' ~/raspy-monitor/setup/init-users.sh && chmod +x ~/raspy-monitor/setup/init-users.sh
+cd ~/raspy-monitor && setup/init-users.sh --reset
 ```
 
 **Change password via API:**
@@ -159,7 +159,7 @@ curl -X POST http://localhost:8001/api/auth/change-password \
 
 ## Multi-User Setup
 
-Each user shares the same service (`pi-monitor`). Run setup with the Linux user
+Each user shares the same service (`raspy-monitor`). Run setup with the Linux user
 that should own the process; that user's `.env` will be used.
 
 ```bash
@@ -185,7 +185,7 @@ sudo dpkg -i cloudflared-linux-arm64.deb
 
 # Authenticate and create a tunnel
 cloudflared tunnel login
-cloudflared tunnel create pi-monitor
+cloudflared tunnel create raspy-monitor
 
 # Create ~/.cloudflared/config.yml
 tunnel: <tunnel-id>
@@ -196,7 +196,7 @@ ingress:
   - service: http_status:404
 
 # Add DNS record and start as a service
-cloudflared tunnel route dns pi-monitor your.domain.com
+cloudflared tunnel route dns raspy-monitor your.domain.com
 sudo cloudflared service install
 sudo systemctl enable --now cloudflared
 ```
@@ -205,7 +205,7 @@ sudo systemctl enable --now cloudflared
 
 ## Post-Install Checklist
 
-- [ ] Service is running: `sudo systemctl status pi-monitor`
+- [ ] Service is running: `sudo systemctl status raspy-monitor`
 - [ ] Dashboard loads at `http://<pi-ip>:8001`
 - [ ] Login works with credentials from `DEFAULT_USERS`
 - [ ] Change your password via the Control panel
@@ -222,16 +222,16 @@ sudo systemctl enable --now cloudflared
 |---|---|
 | `command not found` on setup.sh | Run `sed -i 's/\r$//' setup/setup.sh && chmod +x setup/setup.sh` first (Windows line endings) |
 | `npm: command not found` during setup | Install Node.js: `curl -fsSL https://deb.nodesource.com/setup_lts.x \| sudo -E bash - && sudo apt-get install -y nodejs` |
-| Service won't start | `sudo journalctl -u pi-monitor -n 50 --no-pager` |
+| Service won't start | `sudo journalctl -u raspy-monitor -n 50 --no-pager` |
 | Port already in use | `sudo lsof -i :8001`; change `PORT` in `.env` and rerun setup |
 | Login fails | Check DB: `sqlite3 backend/monitor.db 'SELECT username, is_admin FROM users;'` |
-| Users not created | Re-run: `sed -i 's/\r$//' ~/pi-monitor/setup/init-users.sh && chmod +x ~/pi-monitor/setup/init-users.sh && cd ~/pi-monitor && setup/init-users.sh` |
-| Governor/fan control fails | Check: `sudo -l \| grep pi-monitor`; verify `/etc/sudoers.d/pi-monitor` exists |
+| Users not created | Re-run: `sed -i 's/\r$//' ~/raspy-monitor/setup/init-users.sh && chmod +x ~/raspy-monitor/setup/init-users.sh && cd ~/raspy-monitor && setup/init-users.sh` |
+| Governor/fan control fails | Check: `sudo -l \| grep raspy-monitor`; verify `/etc/sudoers.d/raspy-monitor` exists |
 | Fan not detected | Check: `ls /sys/class/hwmon/hwmon*/pwm1` — Pi 5 fan must be in the fan header |
 | Fan reverts to kernel control | Check thermal mode: `cat /sys/class/thermal/thermal_zone0/mode` should be `disabled`; restart the service if not |
 | `pwm1_enable` shows 2 after restart | Startup boost hasn't finished yet (normal for ~60s after boot); check mode via Controls panel |
-| Fan curve not saving | Check DB: `sqlite3 ~/pi-monitor/backend/monitor.db 'SELECT * FROM fan_curve;'` |
-| Frontend shows 404 | Rebuild: `cd ~/pi-monitor/frontend && npm install && npm run build` |
+| Fan curve not saving | Check DB: `sqlite3 ~/raspy-monitor/backend/monitor.db 'SELECT * FROM fan_curve;'` |
+| Frontend shows 404 | Rebuild: `cd ~/raspy-monitor/frontend && npm install && npm run build` |
 | Python import errors | Recreate venv: `rm -rf backend/venv && python3 -m venv backend/venv && backend/venv/bin/pip install -r backend/requirements.txt` |
 | WebSocket disconnects | Verify `CORS_ORIGINS` in `.env` includes your domain |
 
@@ -240,7 +240,7 @@ sudo systemctl enable --now cloudflared
 ## Updating
 
 ```bash
-cd ~/pi-monitor
+cd ~/raspy-monitor
 git pull
 
 # Reinstall backend deps if requirements changed
@@ -250,7 +250,7 @@ backend/venv/bin/pip install -r backend/requirements.txt
 cd frontend && npm install && npm run build && cd ..
 
 # Restart the service
-sudo systemctl restart pi-monitor
+sudo systemctl restart raspy-monitor
 
 # To reset database users from .env (non-destructive)
 sed -i 's/\r$//' setup/init-users.sh && chmod +x setup/init-users.sh

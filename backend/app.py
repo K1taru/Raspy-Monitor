@@ -65,7 +65,7 @@ if __name__ == '__main__':
     port  = int(os.environ.get('PORT', 5000))
     debug = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
 
-    app_log.info('Starting Raspberry Pi Monitor Backend on port %s (debug=%s)', port, debug)
+    app_log.info('Starting Raspy Monitor Backend on port %s (debug=%s)', port, debug)
     ops_log.info('Serving on 0.0.0.0:%s  debug=%s', port, debug)
 
     # Show user initialization info

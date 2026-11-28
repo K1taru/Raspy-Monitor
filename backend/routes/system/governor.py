@@ -12,7 +12,7 @@ governor_bp = Blueprint('system_governor', __name__)
 
 _GOVERNOR_PATH   = '/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor'
 _AVAILABLE_PATH  = '/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors'
-_GOV_CONTROL_BIN = os.environ.get('GOV_CONTROL_BIN', '/usr/local/bin/pi-monitor-gov-control')
+_GOV_CONTROL_BIN = os.environ.get('GOV_CONTROL_BIN', '/usr/local/bin/raspy-monitor-gov-control')
 
 
 @governor_bp.route('/governor', methods=['GET', 'POST'])

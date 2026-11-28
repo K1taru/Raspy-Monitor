@@ -98,4 +98,4 @@ if [ $PYTHON_EXIT -ne 0 ]; then
 fi
 
 echo "[success] User initialization complete"
-echo "Restart the service with: sudo systemctl restart pi-monitor"
+echo "Restart the service with: sudo systemctl restart raspy-monitor"
