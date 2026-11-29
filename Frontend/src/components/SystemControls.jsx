@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Settings, Cpu, Fan, Power, AlertCircle, Check, Wind, Zap } from 'lucide-react';
 import FanCurve from './FanCurve';
+import { useStepUp } from './StepUp';
 import '../styles/SystemControls.css';
 
 function SystemControls() {
@@ -13,7 +14,7 @@ function SystemControls() {
   const [fanSpeed, setFanSpeed] = useState(50);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
-  const sliderTimeout = useRef(null);
+  const stepUp = useStepUp();
   const fanPollRef = useRef(null);
 
   useEffect(() => {
@@ -53,52 +54,42 @@ function SystemControls() {
     }
   };
 
-  const handleGovernorChange = async (newGovernor) => {
-    try {
-      await axios.post('/system/governor', { governor: newGovernor });
-      showMessage('success', `CPU governor changed to ${newGovernor}`);
-      await fetchGovernor();
-    } catch (error) {
-      showMessage('error', error.response?.data?.error || 'Failed to change governor');
-    }
-  };
+  const handleGovernorChange = (newGovernor) => stepUp({
+    title: `Set CPU governor to ${newGovernor}`,
+    url: '/system/governor',
+    payload: { governor: newGovernor },
+    onSuccess: ({ message }) => {
+      showMessage('success', message);
+      fetchGovernor();
+    },
+  });
 
-  const handleFanMode = async (mode) => {
-    try {
-      await axios.post('/system/fan', { mode });
-      const labels = { auto: 'Auto (curve)', manual: 'Manual', turbo: 'Turbo' };
-      showMessage('success', `Fan mode: ${labels[mode]}`);
-      await fetchFan();
-    } catch (error) {
-      showMessage('error', error.response?.data?.error || 'Failed to change fan mode');
-    }
-  };
+  const handleFanMode = (mode) => stepUp({
+    title: `Set fan mode to ${mode}`,
+    url: '/system/fan',
+    payload: { mode },
+    onSuccess: ({ message }) => {
+      showMessage('success', message);
+      fetchFan();
+    },
+  });
 
-  // Debounced slider — sends speed 150ms after the user stops dragging
-  const handleSliderChange = useCallback((value) => {
-    setFanSpeed(value);
-    if (sliderTimeout.current) clearTimeout(sliderTimeout.current);
-    sliderTimeout.current = setTimeout(async () => {
-      try {
-        await axios.post('/system/fan', { speed: value });
-      } catch (error) {
-        showMessage('error', error.response?.data?.error || 'Failed to set fan speed');
-      }
-    }, 150);
-  }, []);
+  const saveFanSpeed = () => stepUp({
+    title: `Set fan speed to ${fanSpeed}%`,
+    url: '/system/fan',
+    payload: { speed: fanSpeed },
+    onSuccess: ({ message }) => {
+      showMessage('success', message);
+      fetchFan();
+    },
+  });
 
-  const handleReboot = async () => {
-    if (!confirm('Are you sure you want to reboot the system? This will disconnect all users.')) {
-      return;
-    }
-
-    try {
-      await axios.post('/system/reboot');
-      showMessage('success', 'System is rebooting...');
-    } catch (error) {
-      showMessage('error', error.response?.data?.error || 'Failed to reboot system');
-    }
-  };
+  const handleReboot = () => stepUp({
+    title: 'Reboot the Raspberry Pi',
+    description: 'A reboot will disconnect all users.',
+    url: '/system/reboot',
+    onSuccess: ({ message }) => showMessage('success', message),
+  });
 
   const showMessage = (type, text) => {
     setMessage({ type, text });
@@ -251,9 +242,10 @@ function SystemControls() {
                 max="100"
                 value={fanSpeed}
                 disabled={fan.mode !== 'manual'}
-                onChange={(e) => handleSliderChange(Number(e.target.value))}
+                onChange={(e) => setFanSpeed(Number(e.target.value))}
                 className="fan-slider"
               />
+              <button className="btn btn-secondary" onClick={saveFanSpeed}>Apply fan speed</button>
             </div>
           </>
         )}

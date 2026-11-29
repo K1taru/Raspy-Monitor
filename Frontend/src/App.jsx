@@ -1,88 +1,57 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import axios from 'axios';
+import { logout } from './api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import StepUpProvider from './components/StepUp';
 import './styles/App.css';
 
-// Configure axios defaults — always relative to the host serving the app
-// Works for: raspy.local:8001, 192.168.x.x:8001, https://raspy.gymms.space
-axios.defaults.baseURL = window.location.origin;
-
-// Auto-logout on 401 (expired / invalid token)
-axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      delete axios.defaults.headers.common['Authorization'];
-      // Reload to the login route
-      window.location.href = '/login';
-    }
-    return Promise.reject(error);
-  }
-);
-
-function App() {
+export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    // Check if user is already logged in
-    const token = localStorage.getItem('token');
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      axios.get('/auth/verify')
-        .then(response => {
-          setUser(response.data.user);
-        })
-        .catch(() => {
-          localStorage.removeItem('token');
-          delete axios.defaults.headers.common['Authorization'];
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
-      setLoading(false);
-    }
+    try { localStorage.removeItem('token'); } catch { /* Browser storage can be disabled. */ }
+    let active = true;
+    const signedOut = () => setUser(null);
+    window.addEventListener('raspy-signed-out', signedOut);
+    axios.get('/auth/verify')
+      .then(({ data }) => { if (active) setUser(data.user); })
+      .catch((err) => {
+        if (active && err.response?.status !== 401) setError('Session verification is temporarily unavailable.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => {
+      active = false;
+      window.removeEventListener('raspy-signed-out', signedOut);
+    };
   }, []);
 
-  const handleLogin = (token, userData) => {
-    localStorage.setItem('token', token);
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-    setUser(userData);
+  const handleLogout = async () => {
+    setError('');
+    try {
+      await logout();
+      setUser(null);
+    } catch {
+      setError('Sign-out could not be confirmed. Try again.');
+    }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    delete axios.defaults.headers.common['Authorization'];
-    setUser(null);
-  };
-
-  if (loading) {
-    return (
-      <div className="loading-screen">
-        <div className="loading-spinner"></div>
-        <p>Loading...</p>
-      </div>
-    );
-  }
+  if (loading) return <main className="loading-screen"><p>Loading…</p></main>;
 
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
+      {error && <p role="alert">{error}</p>}
       <Routes>
-        <Route 
-          path="/login" 
-          element={user ? <Navigate to="/" /> : <Login onLogin={handleLogin} />} 
-        />
-        <Route 
-          path="/" 
-          element={user ? <Dashboard user={user} onLogout={handleLogout} /> : <Navigate to="/login" />} 
-        />
+        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={(next) => {
+          setError('');
+          setUser(next);
+        }} />} />
+        <Route path="/" element={user ? <StepUpProvider><Dashboard user={user} onLogout={handleLogout}
+          onSessionEnded={() => setUser(null)} /></StepUpProvider> : <Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   );
 }
-
-export default App;

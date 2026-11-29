@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Trash2, Save, AlertCircle, Check } from 'lucide-react';
+import { useStepUp } from './StepUp';
 import '../styles/FanCurve.css';
 
 function FanCurve() {
+  const stepUp = useStepUp();
   const [points, setPoints] = useState([]);
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,14 +51,12 @@ function FanCurve() {
     setPoints(points.filter((_, i) => i !== index));
   };
 
-  const saveCurve = async () => {
-    try {
-      await axios.post('/system/fan/curve', { points });
-      showMessage('success', 'Fan curve saved');
-    } catch (err) {
-      showMessage('error', err.response?.data?.error || 'Failed to save curve');
-    }
-  };
+  const saveCurve = () => stepUp({
+    title: 'Save fan curve',
+    url: '/system/fan/curve',
+    payload: { points },
+    onSuccess: () => showMessage('success', 'Fan curve saved'),
+  });
 
   const showMessage = (type, text) => {
     setMessage({ type, text });

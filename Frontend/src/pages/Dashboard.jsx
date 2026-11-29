@@ -1,3 +1,4 @@
+import { useStepUp } from '../components/StepUp';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import {
@@ -19,7 +20,8 @@ import ProcessList from '../components/ProcessList';
 import SystemControls from '../components/SystemControls';
 import '../styles/Dashboard.css';
 
-function Dashboard({ user, onLogout }) {
+function Dashboard({ user, onLogout, onSessionEnded }) {
+  const stepUp = useStepUp();
   const [metrics, setMetrics] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -137,6 +139,15 @@ function Dashboard({ user, onLogout }) {
             <span className="user-name">{user.username}</span>
             {user.is_admin && <span className="admin-badge">ADMIN</span>}
           </div>
+          <button className="btn btn-secondary" onClick={() => stepUp({
+            title: 'Change password', url: '/auth/change-password', newPassword: true,
+            onSuccess: onSessionEnded,
+          })}>Change password</button>
+          <button className="btn btn-secondary" onClick={() => stepUp({
+            title: 'Remove authenticator', url: '/auth/mfa/disable',
+            description: 'You will be signed out. Ask the operator for an activation code to enroll again.',
+            onSuccess: onSessionEnded,
+          })}>Remove authenticator</button>
           <button className="btn btn-secondary" onClick={onLogout}>
             <LogOut size={16} />
             Logout
@@ -425,7 +436,7 @@ function Dashboard({ user, onLogout }) {
           <span>•</span>
           <span>Last updated: {new Date(metrics.timestamp).toLocaleTimeString()}</span>
           <span>•</span>
-          <span className="text-accent">raspy.gymms.space</span>
+          <span className="text-accent">raspy.k1taru.space</span>
         </div>
       </footer>
     </div>
