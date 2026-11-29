@@ -1,48 +1,59 @@
 # Raspy Monitor
 
-**System health, performance history, and cooling controls in one web app.**
+**See how your Raspberry Pi is doing and manage its cooling from one dashboard.**
 
-Raspy Monitor helps Raspberry Pi owners keep an eye on the small computers running their websites, home servers, and personal projects. It shows how hard the device is working, how hot it is getting, and how much memory and storage are in use. Recent history and a list of running programs help owners investigate slowdowns, while administrator controls let them adjust cooling and performance from the browser. Designed for the Raspberry Pi 5, it runs on the device being monitored.
+Raspy Monitor is a web app for Raspberry Pi owners who run websites, home servers, or personal projects. It shows current system health, recent trends, and active processes so you can investigate heat or slowdowns. Administrators can adjust the fan and CPU performance settings or reboot the Pi after confirming their identity.
 
-[Get started](#getting-started) · [Read the setup guide](setup/SETUP.md)
+[Deploy on a Raspberry Pi](setup/SERVER.md) · [Set up locally](setup/SETUP.md) · [Security operations](setup/SECURITY.md)
 
-## What Raspy Monitor does
+## What you can do
 
-- **Check device health:** See temperature, processor activity, memory and storage use, network totals, and how long the Pi has been running.
-- **Look back at trends:** Compare temperature and resource use over the last 1, 6, or 24 hours to see how conditions have changed.
-- **Investigate slowdowns:** Search and sort the programs using the most processing power or memory.
-- **Adjust cooling:** Set a fan speed, run it at full speed, or choose how it responds as the device gets warmer.
-- **Manage performance:** Administrators can select a processor performance profile or restart the Pi from the dashboard.
-- **Control access:** Give users access to monitoring while reserving cooling, performance, and restart controls for administrators. An operator provisions accounts, and every user enrolls an authenticator app.
+- **Check system health.** View temperature, CPU activity, memory, storage, network totals, and uptime.
+- **Review recent trends.** Compare temperature and resource usage over the last 1, 6, or 24 hours.
+- **Find busy processes.** Search and sort running programs by CPU or memory use.
+- **Control cooling and performance.** Administrators can set fan speed, edit the temperature curve, choose a CPU governor, or reboot the Pi when the optional hardware service is enabled.
+- **Manage access.** An operator creates accounts. Every user enrolls an authenticator app, and sensitive changes require their password and a fresh code.
 
 ## Tech stack
 
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?logo=flask&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 ![React](https://img.shields.io/badge/React-149ECA?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?logo=cloudflare&logoColor=white)
 
 | Part | Role | Technology |
 | --- | --- | --- |
-| Frontend | Dashboard, charts, process list, and admin controls | JavaScript, React, Vite, Recharts, Lucide |
-| Backend | Authenticated API, system metrics, and device controls | Python, Flask, Flask-JWT-Extended, psutil |
-| Storage | Accounts, sessions, metrics, fan curves, and throttling | SQLite, Redis |
-| Deployment | Verified ARM64 releases served over HTTPS | GitHub Actions, systemd, Waitress, Cloudflare Tunnel |
+| Dashboard | Charts, process list, and controls | React, Vite, Recharts, Lucide |
+| API | Authentication, metrics, and hardware requests | Python, Flask, Waitress, psutil |
+| Data | Accounts, sessions, history, fan curves, and login limits | SQLite, Redis |
+| Release | ARM64 build and Pi deployment | GitHub Actions, systemd, Cloudflare Tunnel |
 
 ## Getting started
 
-Follow the [server deployment guide](setup/SERVER.md) and [security operations guide](setup/SECURITY.md) to deploy the verified ARM64 release. For local development, see the [setup guide](setup/SETUP.md).
+The supported Pi installation uses a verified ARM64 build and a user-level systemd service. Start with the [server deployment guide](setup/SERVER.md). Before the first security release, follow the [security operations guide](setup/SECURITY.md) to prepare Redis, independent secrets, Cloudflare Tunnel, and account enrollment. For a development instance, use the [local setup guide](setup/SETUP.md). Hardware controls have their own [installation guide](setup/HARDWARE.md).
+
+The old `setup/setup.sh` installer is retired. An existing Pi checks successful builds for the current `main` commit and deploys them through its pull timer. A passing pull request check alone does not deploy. Prepare the Pi's security configuration before merging a security release into `main`.
+
+## Security and operation
+
+Users sign in with a password and a time-based code from an authenticator app. The browser receives a short-lived, HttpOnly access cookie backed by a revocable server-side session. Redis limits login attempts by account and client IP. Administrator hardware changes, password changes, and authenticator removal require the current password and a fresh code. The API checks request origin and CSRF tokens for writes, while production traffic enters through Cloudflare Tunnel and a local-only Waitress listener.
+
+The [security guide](setup/SECURITY.md) covers first-time enrollment, recovery, key rotation, encrypted backups, and deployment cutover. The [OWASP ASVS 5.0.0 matrix](setup/ASVS-5.0.0.csv) records implemented controls, local evidence, open reviews, and host checks. It is a working verification record rather than a claim of Level 2 certification.
 
 ## How it works
 
-The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring requires an authenticated session. Device changes require an administrator to confirm their password and a fresh authenticator code. The [hardware service](setup/HARDWARE.md) handles those operations.
+Flask serves the built React dashboard and collects system metrics through `psutil` and Linux interfaces. The dashboard polls current readings, and a background collector saves history in SQLite. The optional [hardware service](setup/HARDWARE.md) handles fan, CPU governor, and reboot requests through a restricted local socket. Fan control needs compatible Raspberry Pi hardware and a PWM fan.
 
-Fan control depends on a connected fan with a PWM interface exposed through Linux `hwmon`. Temperature and governor controls also depend on the corresponding Linux system interfaces. Auto fan mode uses an editable temperature-to-speed curve; Manual sets a fixed speed, and Turbo runs the fan at full speed.
+GitHub Actions builds and tests an ARM64 release. On the Pi, a user timer selects a successful first-attempt build for the current `main` commit, verifies the artifact, backs up data, activates the release, and checks readiness. A failed deployment triggers the documented rollback path. See the [server guide](setup/SERVER.md) for the exact conditions and recovery steps.
 
-The main code lives in [`Frontend/src`](Frontend/src), [`Backend/routes`](Backend/routes), and [`Backend/services`](Backend/services). Configuration is documented in [`.env.example`](.env.example).
+## Tests and project files
+
+The release workflow builds the frontend, installs hash-locked Python dependencies, runs backend and hardware tests, exercises login and session behavior in an HTTPS browser, checks an encrypted backup restore, and audits dependencies. Its entry point is [`scripts/pi-ci.sh`](scripts/pi-ci.sh). Local execution needs the tools listed in the [setup guide](setup/SETUP.md), plus Redis, age, and Playwright Chromium for the full workflow.
+
+The main code is in [`Frontend/src`](Frontend/src), [`Backend/routes`](Backend/routes), and [`Backend/services`](Backend/services). Production settings are illustrated in [`.env.example`](.env.example). Keep actual secrets in the private environment file described in the [security guide](setup/SECURITY.md).
 
 ## License
 
