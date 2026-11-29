@@ -13,7 +13,7 @@ Raspy Monitor helps Raspberry Pi owners keep an eye on the small computers runni
 - **Investigate slowdowns:** Search and sort the programs using the most processing power or memory.
 - **Adjust cooling:** Set a fan speed, run it at full speed, or choose how it responds as the device gets warmer.
 - **Manage performance:** Administrators can select a processor performance profile or restart the Pi from the dashboard.
-- **Control access:** Give users access to monitoring while reserving cooling, performance, and restart controls for administrators. Accounts are created during setup.
+- **Control access:** Give users access to monitoring while reserving cooling, performance, and restart controls for administrators. An operator provisions accounts, and every user enrolls an authenticator app.
 
 ## Tech stack
 
@@ -29,34 +29,16 @@ Raspy Monitor helps Raspberry Pi owners keep an eye on the small computers runni
 | --- | --- | --- |
 | Frontend | Dashboard, charts, process list, and admin controls | JavaScript, React, Vite, Recharts, Lucide |
 | Backend | Authenticated API, system metrics, and device controls | Python, Flask, Flask-JWT-Extended, psutil |
-| Storage | User accounts, metric history, and fan curve | SQLite |
-| Deployment | Builds the frontend and runs the backend as a service; Cloudflare Tunnel can optionally provide public access | `setup/setup.sh`, `systemd`, `cloudflared` |
+| Storage | Accounts, sessions, metrics, fan curves, and throttling | SQLite, Redis |
+| Deployment | Verified ARM64 releases served over HTTPS | GitHub Actions, systemd, Waitress, Cloudflare Tunnel |
 
 ## Getting started
 
-The automated setup targets a Linux system with `systemd` and `sudo`. You need Git, Node.js and npm, and Python 3.10 or newer with virtual environment support. Raspberry Pi 5 hardware is needed for the intended fan-control setup.
-
-```bash
-git clone https://github.com/K1taru/Raspy-Monitor.git ~/raspy-monitor
-cd ~/raspy-monitor
-cp .env.example .env
-```
-
-Edit `.env` to set unique `SECRET_KEY` and `JWT_SECRET_KEY` values and at least one `DEFAULT_USERS` account. The template documents the format and optional paths. Then run:
-
-```bash
-sudo bash setup/setup.sh "$(whoami)"
-```
-
-The script builds the frontend, installs Python dependencies, creates the database, configures a `systemd` service, and starts the app. Open `http://<pi-ip>:8001` (or the port set in `.env`) and sign in with the account you configured.
-
-For verification, updates, user management, fan setup, and an optional Cloudflare tunnel, see the **[full setup guide](setup/SETUP.md)**.
-
-For the automated Raspberry Pi user service, see the [server deployment guide](setup/SERVER.md).
+Follow the [server deployment guide](setup/SERVER.md) and [security operations guide](setup/SECURITY.md) to deploy the verified ARM64 release. For local development, see the [setup guide](setup/SETUP.md).
 
 ## How it works
 
-The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring endpoints require a JWT; device controls require an admin account and the optional [hardware service](setup/HARDWARE.md).
+The Flask app serves the built React frontend and reads live system data through `psutil` and Linux system files. The dashboard polls current metrics every two seconds, and a background collector stores samples in SQLite for the history charts. Monitoring requires an authenticated session. Device changes require an administrator to confirm their password and a fresh authenticator code. The [hardware service](setup/HARDWARE.md) handles those operations.
 
 Fan control depends on a connected fan with a PWM interface exposed through Linux `hwmon`. Temperature and governor controls also depend on the corresponding Linux system interfaces. Auto fan mode uses an editable temperature-to-speed curve; Manual sets a fixed speed, and Turbo runs the fan at full speed.
 
