@@ -178,6 +178,9 @@ else
 fi
 if [[ "$head" != "$TARGET_SHA" ]]; then echo 'Skipped stale candidate'; outcome=skipped-stale; exit 0; fi
 
+stage=security-compatibility
+security_compatible "$TARGET_SHA"
+
 stage=backup
 python3 "$HERE/backup.py" "$DATA_DIR" "${BACKUP_DIR:-$REPO_PATH/../../backups/$PROJECT}"
 stage=activate
