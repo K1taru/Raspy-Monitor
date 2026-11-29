@@ -6,5 +6,5 @@ cryptography
 psutil
 python-dotenv
 pyotp
-qrcode
+qrcode[pil]
 waitress
