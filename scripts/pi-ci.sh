@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 npm ci --prefix Frontend
+if [[ "${RASPY_INSTALL_TEST_BROWSER:-0}" == 1 ]]; then
+    Frontend/node_modules/.bin/playwright install --with-deps chromium
+fi
 npm run build --prefix Frontend
-python -m pip wheel --wheel-dir wheelhouse -r Backend/requirements.txt
+python -m pip wheel --only-binary=:all: --require-hashes --wheel-dir wheelhouse -r Backend/requirements.txt
 bash setup/prepare-release.sh
 bash setup/verify-release.sh
-if [[ -n "${RUNNER_TEMP:-}" && "${GITHUB_EVENT_NAME:-}" != pull_request ]]; then
+bash setup/verify-browser.sh
+bash setup/verify-backup.sh
+bash scripts/security-audit.sh "${RUNNER_TEMP:-/tmp}/raspy-security-report"
+if [[ -n "${RUNNER_TEMP:-}" && "${GITHUB_EVENT_NAME:-}" == push ]]; then
     python pi-cicd/assets/host/pack-release.py 'Frontend/dist wheelhouse'
 fi

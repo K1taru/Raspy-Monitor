@@ -472,3 +472,21 @@ h3 {
   h2 { font-size: 1.1rem; }
   .metric-value { font-size: 1.5rem; }
 }
+
+dialog {
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--border-color, #576276);
+  border-radius: 0.75rem;
+  background: var(--bg-secondary, #152130);
+  color: var(--text-primary, #f4f6fa);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.login-form label {
+  display: grid;
+  gap: 0.4rem;
+}

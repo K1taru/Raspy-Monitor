@@ -15,8 +15,8 @@ def fan_control():
     if request.method == 'GET':
         try:
             status = hardware_request('fan_status')
-        except HardwareError as exc:
-            status = {'available': False, 'message': str(exc)}
+        except HardwareError:
+            status = {'available': False, 'message': 'Fan status unavailable'}
         settings = get_fan_settings()
         if not status.get('override_active'):
             settings['mode'] = 'kernel'
@@ -29,8 +29,8 @@ def fan_control():
         update_fan_settings(data.get('mode'), data.get('speed'))
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
-    except HardwareError as exc:
-        return jsonify({'error': str(exc)}), 503
+    except HardwareError:
+        return jsonify({'error': 'Hardware operation failed'}), 503
     return jsonify({'message': 'Fan settings updated'})
 
 

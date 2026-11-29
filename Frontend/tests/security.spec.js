@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+
+test.use({ ignoreHTTPSErrors: true });
+
+test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const origin = process.env.PUBLIC_ORIGIN;
+  const violations = [];
+  let refreshes = 0;
+  context.on('request', (request) => {
+    if (request.url().endsWith('/auth/refresh')) refreshes++;
+  });
+  await context.addInitScript(() => {
+    window.raspyCspViolations = [];
+    document.addEventListener('securitypolicyviolation', (event) => {
+      window.raspyCspViolations.push(event.violatedDirective);
+    });
+  });
+  await page.goto(origin);
+  await page.getByLabel('Username').fill('browser-test');
+  await page.getByLabel('Password', { exact: true }).fill('Browser fixture sample passphrase');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Activation code').fill('browser-fixture-activation');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByAltText('Authenticator setup QR code')).toBeVisible();
+  const seed = await page.locator('code').innerText();
+  const code = () => execFileSync(process.env.RASPY_TEST_PYTHON, [
+    '-c', 'import sys,pyotp; print(pyotp.TOTP(sys.argv[1]).now())', seed,
+  ], { encoding: 'utf8' }).trim();
+  const initialCode = code();
+  await page.getByLabel('Authenticator code').fill(initialCode);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /charts/i }).click();
+  await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
+  await page.getByRole('button', { name: /control/i }).click();
+  await page.getByRole('button', { name: /reboot/i }).click();
+  await page.getByLabel('Current password').fill('Browser fixture sample passphrase');
+  await expect.poll(code, { timeout: 35_000, intervals: [500] }).not.toBe(initialCode);
+  await page.getByLabel('Fresh authenticator code').fill(code());
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('System rebooting...')).toBeVisible();
+
+  violations.push(...await page.evaluate(() => window.raspyCspViolations));
+  const tab = await context.newPage();
+  await tab.goto(origin);
+  await expect(tab.getByText('browser-test', { exact: true })).toBeVisible();
+  await context.clearCookies({ name: '__Host-raspy-access' });
+  await Promise.all([page.reload(), tab.reload()]);
+  await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
+  await expect(tab.getByText('browser-test', { exact: true })).toBeVisible();
+  expect(refreshes).toBe(1);
+  violations.push(...await page.evaluate(() => window.raspyCspViolations));
+  violations.push(...await tab.evaluate(() => window.raspyCspViolations));
+  expect(violations).toEqual([]);
+  await page.getByRole('button', { name: 'Logout' }).click();
+  await expect(page.getByLabel('Username')).toBeVisible();
+  await tab.reload();
+  await expect(tab.getByLabel('Username')).toBeVisible();
+});

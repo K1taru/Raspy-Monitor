@@ -105,11 +105,18 @@ prune_safe() {
   docker image prune --force --filter until=168h || return 1
   docker builder prune --force --filter until=168h --keep-storage 1GB
 }
+security_compatible() {
+  if [[ -f "$STATE/config/security-required" && ! -f "$RELEASES/$1/Backend/database/security_schema.py" ]]; then
+    printf '%s\n' 'Refused a pre-MFA release because the secure cutover is active' >&2
+    return 1
+  fi
+}
 rollback_to() {
   local sha image
   sha=$(read_state "$1" sha) || return 1
   image=$(read_state "$1" image) || return 1
   [[ -d "$RELEASES/$sha" ]] || return 1
+  security_compatible "$sha" || return 1
   if [[ "$KIND" != docker ]]; then refresh_old_deps "$RELEASES/$sha" || return 1; fi
   switch_release "$sha" && restart_release "$sha" "$image" && health && write_state "$GOOD" "$sha" "$image"
 }

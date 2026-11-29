@@ -20,4 +20,4 @@ def reboot_system():
         return jsonify({'message': 'System rebooting...'}), 200
     except HardwareError as e:
         ops_log.error('Reboot failed: %s', e)
-        return jsonify({'error': str(e)}), 503
+        return jsonify({'error': 'Hardware operation failed'}), 503

@@ -1,0 +1,260 @@
+"""Production configuration and HTTP authentication integration tests."""
+import os
+import sqlite3
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import pyotp
+from redis import Redis
+from werkzeug.security import generate_password_hash
+
+from app import create_app
+from core import authentication
+from database import db_connection
+from database.db import DB_PATH
+
+
+ORIGIN = os.environ['PUBLIC_ORIGIN']
+HEADERS = {
+    'Origin': ORIGIN,
+    'X-Raspy-Origin': os.environ['TUNNEL_ORIGIN_SECRET'],
+    'X-Raspy-Transport': 'https',
+    'CF-Connecting-IP': '203.0.113.12',
+}
+PASSWORD = 'Test fixture only with spaces and 🌿'
+
+
+class AuthenticationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute('''CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+                is_admin INTEGER DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
+            conn.execute("INSERT INTO users VALUES (41, 'legacy', ?, 1, '2025-01-01')",
+                         (generate_password_hash('old-password'),))
+        cls.app = create_app({'START_BACKGROUND': False})
+        cls.redis = Redis.from_url(os.environ['REDIS_URL'])
+
+    def setUp(self):
+        self.client = self.app.test_client()
+        self.redis.flushdb()
+        self.csrf = None
+
+    def request(self, path, data=None, *, client=None, headers=None, read=False):
+        client = client or self.client
+        request_headers = HEADERS | ({'X-CSRF-Token': self.csrf} if self.csrf else {}) | (headers or {})
+        if read:
+            return client.get(path, base_url=ORIGIN, headers=request_headers)
+        return client.post(path, json=data or {}, headers=request_headers, base_url=ORIGIN)
+
+    def password_login(self, user, password=PASSWORD):
+        self.csrf = self.request('/auth/login', read=True).json['csrf']
+        return self.request('/auth/login', {'username': user, 'password': password})
+
+    def enroll(self, name, admin=False, legacy=False):
+        activation = f'fixture-enrollment-code-{name}'
+        code = authentication.digest(activation)
+        if not legacy:
+            with db_connection(write=True) as conn:
+                conn.execute('INSERT INTO users(username, is_admin, password_hash, password_update_required) '
+                             'VALUES (?, ?, ?, 0)', (name, admin, generate_password_hash(PASSWORD)))
+        with db_connection(write=True) as conn:
+            conn.execute('INSERT INTO activation_codes SELECT id, ?, ? FROM users WHERE username=?',
+                         (code, authentication.now() + 600, name))
+        result = self.password_login(name, 'old-password' if legacy else PASSWORD)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['next'], 'enroll')
+        self.assertEqual(self.request('/metrics/current', read=True).status_code, 401)
+        self.assertEqual(self.request('/auth/enroll', {'activation_code': 'wrong'}).status_code, 401)
+        response = self.request('/auth/enroll', {'activation_code': activation})
+        self.assertEqual(response.status_code, 200, response.json)
+        generator = pyotp.TOTP(response.json['seed'])
+        response = self.request('/auth/enroll/confirm', {
+            'totp': generator.now(), 'new_password': PASSWORD,
+        })
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.json['user']['is_admin'], admin)
+        self.assertIn('HttpOnly', '\n'.join(response.headers.getlist('Set-Cookie')))
+        self.assertIn('Secure', '\n'.join(response.headers.getlist('Set-Cookie')))
+        self.assertIn('SameSite=Strict', '\n'.join(response.headers.getlist('Set-Cookie')))
+        self.csrf = self.client.get_cookie('__Host-raspy-csrf', domain='raspy.test').value
+        return generator
+
+    def test_proxy_readiness_and_secrets(self):
+        self.assertEqual(self.client.get('/ready', base_url='http://127.0.0.1:8001').status_code, 200)
+        self.assertEqual(self.client.get('/', base_url=ORIGIN).status_code, 403)
+        self.assertEqual(self.request('/', headers={'CF-Connecting-IP': '::1, 192.0.2.1'}, read=True).status_code, 403)
+        self.assertEqual(self.client.get('/', base_url='https://invalid.test').status_code, 400)
+        response = self.request('/', read=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("frame-ancestors 'none'", response.headers['Content-Security-Policy'])
+        self.assertIn('max-age', response.headers['Strict-Transport-Security'])
+        response.close()
+        with patch.dict(os.environ, SECRET_KEY=os.environ['JWT_SECRET_KEY']):
+            with self.assertRaises(RuntimeError):
+                create_app({'START_BACKGROUND': False})
+        self.assertIsNotNone(authentication.password_problem('123456789012345'))
+
+    def test_migration_admin_step_up_and_replay(self):
+        generator = self.enroll('legacy', admin=True, legacy=True)
+        self.assertEqual(self.request('/auth/verify', read=True).json['user']['id'], '41')
+        with patch.dict(os.environ, HARDWARE_CONTROLS='true'), patch('routes.system.power.hardware_request') as broker:
+            self.assertEqual(self.request('/system/reboot').status_code, 403)
+            self.assertEqual(self.request('/system/reboot', {'password': PASSWORD, 'totp': generator.now()})
+                             .json['code'], 'step_up_failed')
+            self.assertEqual(self.request('/system/reboot', headers={'Origin': 'https://elsewhere.test'}).status_code, 403)
+            future = authentication.now() + 30
+            with patch.object(authentication, 'now', return_value=future):
+                code = generator.at(future)
+                self.assertEqual(self.request('/system/reboot', {'password': PASSWORD, 'totp': code}).status_code, 200)
+                self.assertEqual(self.request('/system/reboot', {'password': PASSWORD, 'totp': code}).status_code, 403)
+            broker.assert_called_once_with('reboot')
+
+    def test_viewer_and_refresh_reuse(self):
+        generator = self.enroll('viewer')
+        with patch.dict(os.environ, HARDWARE_CONTROLS='true'):
+            for path in ('/system/reboot', '/system/fan', '/system/fan/curve', '/system/governor'):
+                self.assertEqual(self.request(path).json['code'], 'admin_required')
+        old_refresh = self.client.get_cookie('__Host-raspy-refresh', domain='raspy.test').value
+        self.assertEqual(self.request('/auth/refresh', headers={'X-CSRF-Token': 'wrong'}).status_code, 403)
+        self.assertEqual(self.request('/auth/refresh').status_code, 200)
+        other = self.app.test_client()
+        other.set_cookie('__Host-raspy-refresh', old_refresh, domain='raspy.test')
+        self.assertEqual(self.request('/auth/refresh', client=other).status_code, 401)
+        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+        self.assertEqual(self.password_login('viewer').json['next'], 'totp')
+        self.assertEqual(self.request('/auth/mfa', {'totp': generator.now()}).status_code, 401)
+        future = authentication.now() + 30
+        with patch.object(authentication, 'now', return_value=future):
+            self.assertEqual(self.request('/auth/mfa', {'totp': generator.at(future)}).status_code, 200)
+        self.csrf = self.client.get_cookie('__Host-raspy-csrf', domain='raspy.test').value
+        self.assertEqual(self.request('/auth/logout').status_code, 200)
+        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+
+    def test_independent_account_and_ip_limits(self):
+        self.csrf = self.request('/auth/login', read=True).json['csrf']
+        data = {'username': 'missing', 'password': 'wrong'}
+        answers = [self.request('/auth/login', data) for _ in range(6)]
+        self.assertEqual([item.status_code for item in answers], [401] * 5 + [429])
+        self.assertEqual(self.request('/auth/login', data, headers={'CF-Connecting-IP': '2001:db8::42'})
+                         .status_code, 429)
+        for index in range(14):
+            result = self.request('/auth/login', data | {'username': f'missing-{index}'})
+            self.assertEqual(result.status_code, 401)
+        result = self.request('/auth/login', data | {'username': 'different'})
+        self.assertEqual(result.status_code, 429)
+        self.assertIn('Retry-After', result.headers)
+
+    def test_all_sensitive_writes_require_fresh_step_up(self):
+        generator = self.enroll('controls', admin=True)
+        sensitive = (
+            ('/system/fan', {'mode': 'manual', 'speed': 25}, ('fan_set', {'value': 64})),
+            ('/system/fan/curve', {'points': [{'temp': 40, 'speed': 50}]}, None),
+            ('/system/governor', {'governor': 'powersave'}, ('governor', {'value': 'powersave'})),
+            ('/auth/change-password', {'new_password': 'A different fixture passphrase'}, None),
+        )
+        original_time = authentication.now()
+        with (patch.dict(os.environ, HARDWARE_CONTROLS='true'),
+              patch('services.fan_curve.hardware_request') as fan,
+              patch('routes.system.governor.hardware_request') as governor,
+              patch('routes.system.governor.open', unittest.mock.mock_open(read_data='powersave performance'))):
+            for index, (path, data, call) in enumerate(sensitive, start=1):
+                self.assertEqual(self.request(path, data).json['code'], 'step_up_failed')
+                future = original_time + 30 * index
+                with patch.object(authentication, 'now', return_value=future):
+                    response = self.request(path, data | {'password': PASSWORD, 'totp': generator.at(future)})
+                self.assertEqual(response.status_code, 200, response.json)
+                if call and call[0] == 'fan_set':
+                    fan.assert_called_once_with(call[0], **call[1])
+                if call and call[0] == 'governor':
+                    governor.assert_called_once_with(call[0], **call[1])
+        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+
+    def test_factor_removal_revokes_and_requires_new_enrollment(self):
+        generator = self.enroll('replace-factor')
+        self.assertEqual(self.request('/auth/mfa/disable').json['code'], 'step_up_failed')
+        future = authentication.now() + 30
+        with patch.object(authentication, 'now', return_value=future):
+            response = self.request('/auth/mfa/disable', {'password': PASSWORD, 'totp': generator.at(future)})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+        self.assertEqual(self.password_login('replace-factor').json['next'], 'enroll')
+
+    def test_session_absolute_expiry(self):
+        self.enroll('expiry')
+        with db_connection(write=True) as conn:
+            conn.execute("UPDATE auth_sessions SET expires = 0 WHERE user_id = (SELECT id FROM users WHERE username='expiry')")
+        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+        self.assertEqual(self.request('/auth/refresh').status_code, 401)
+
+    def test_storage_unavailable(self):
+        from redis.exceptions import ConnectionError
+        self.csrf = self.request('/auth/login', read=True).json['csrf']
+        with patch('core.authentication.redis_client', side_effect=ConnectionError):
+            self.assertEqual(self.request('/auth/login', {'username': 'unknown', 'password': 'wrong'}).status_code, 503)
+        with patch('routes.dist.redis_client', side_effect=ConnectionError):
+            self.assertEqual(self.client.get('/ready', base_url='http://127.0.0.1:8001').status_code, 503)
+
+    def test_redis_unavailability_and_persistence_across_restart(self):
+        from redis.exceptions import RedisError
+
+        with tempfile.TemporaryDirectory() as directory, socket.socket() as port_socket:
+            port_socket.bind(('127.0.0.1', 0))
+            port = port_socket.getsockname()[1]
+            port_socket.close()
+            config = Path(directory, 'redis.conf')
+            config.write_text(f'bind 127.0.0.1\nport {port}\nrequirepass fixture-only\n'
+                              f'dir {directory}\nappendonly yes\nappendfsync always\n')
+            url = f'redis://:fixture-only@127.0.0.1:{port}/0'
+            storage = Redis.from_url(url, socket_connect_timeout=0.2, socket_timeout=0.2)
+
+            def start_redis():
+                process = subprocess.Popen(['redis-server', str(config)], stdout=subprocess.DEVNULL)
+                for _ in range(50):
+                    try:
+                        storage.ping()
+                        return process
+                    except RedisError:
+                        time.sleep(0.05)
+                process.terminate()
+                process.wait(timeout=5)
+                self.fail('Disposable Redis failed to start')
+
+            def stop_redis(process):
+                process.terminate()
+                process.wait(timeout=5)
+
+            first = start_redis()
+            try:
+                with patch.dict(os.environ, REDIS_URL=url):
+                    app = create_app({'START_BACKGROUND': False})
+                self.client = app.test_client()
+                self.csrf = self.request('/auth/login', read=True).json['csrf']
+                data = {'username': 'redis-restart-test', 'password': 'wrong'}
+                for _ in range(5):
+                    self.assertEqual(self.request('/auth/login', data).status_code, 401)
+            finally:
+                stop_redis(first)
+            self.assertEqual(self.request('/auth/login', data).status_code, 503)
+            second = start_redis()
+            try:
+                self.assertEqual(self.request('/auth/login', data).status_code, 429)
+            finally:
+                stop_redis(second)
+                type(self).app = create_app({'START_BACKGROUND': False})
+
+    @classmethod
+    def tearDownClass(cls):
+        path = Path(DB_PATH)
+        path.rename(path.with_suffix('.saved'))
+        assert cls.app.test_client().get('/ready', base_url='http://127.0.0.1:8001').status_code == 503
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypt Raspy Monitor database and configuration backups
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ExecStart=/usr/bin/python3 %h/srv/source/Raspy-Monitor/.deploy/current/setup/security-backup.py %h/srv/source/Raspy-Monitor/.deploy/data/monitor.db %h/srv/source/Raspy-Monitor/.deploy/config/.env %h/srv/backups/raspy-monitor/encrypted %h/srv/source/Raspy-Monitor/.deploy/config/backup-recipient

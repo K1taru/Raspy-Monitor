@@ -26,7 +26,7 @@ def cpu_governor():
             return jsonify({'current': current, 'available': available}), 200
         except (OSError, IOError) as e:
             ops_log.error('Governor GET failed: %s', e)
-            return jsonify({'error': str(e)}), 500
+            return jsonify({'error': 'Governor status unavailable'}), 500
 
     # POST
     data = request.get_json(silent=True)
@@ -34,17 +34,15 @@ def cpu_governor():
     if not isinstance(governor, str) or not governor:
         return jsonify({'error': 'Governor required'}), 400
 
-    ops_log.info('Governor change requested: %s', governor)
-
     try:
         with open(_AVAILABLE_PATH) as f:
             available = f.read().strip().split()
         if governor not in available:
-            return jsonify({'error': f'Invalid governor: {governor}'}), 400
+            return jsonify({'error': 'Invalid governor'}), 400
 
         hardware_request('governor', value=governor)
         ops_log.info('CPU governor changed to "%s"', governor)
         return jsonify({'message': f'Governor set to {governor}'}), 200
     except (OSError, HardwareError) as exc:
         ops_log.error('Failed to set governor: %s', exc)
-        return jsonify({'error': str(exc)}), 503
+        return jsonify({'error': 'Hardware operation failed'}), 503

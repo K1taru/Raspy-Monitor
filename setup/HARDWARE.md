@@ -1,6 +1,6 @@
 # Enable administrator hardware controls on raspy
 
-The dashboard runs as the `k1taru` user service. The optional system service handles only fan settings, CPU governor selection, and reboot over a local Unix socket. It uses no sudoers rule. The socket is restricted to `k1taru`, so other processes running as that same user share access to it. The dashboard itself requires an admin account for each hardware action.
+The dashboard runs as the `k1taru` user service. The optional system service handles only fan settings, CPU governor selection, and reboot over a local Unix socket. It uses no sudoers rule. The socket is restricted to `k1taru`, so other processes running as that same user share access to it. The dashboard itself requires an admin account, current password, and fresh TOTP code for each hardware write.
 
 ## Install and enable
 
