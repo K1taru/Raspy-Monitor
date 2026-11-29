@@ -9,6 +9,7 @@ Sub-modules:
 from flask import Blueprint, jsonify, request
 
 from core.config import hardware_controls_enabled
+from core.extensions import limiter
 
 from .governor import governor_bp
 from .fan import fan_bp
@@ -26,3 +27,6 @@ __all__ = ['system_bp']
 def reject_disabled_controls():
     if request.method not in ('GET', 'HEAD', 'OPTIONS') and not hardware_controls_enabled():
         return jsonify({'error': 'Hardware controls are disabled'}), 403
+
+
+limiter.shared_limit('15/minute', scope='step_up_ip', methods=['POST'])(system_bp)

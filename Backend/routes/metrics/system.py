@@ -20,7 +20,7 @@ def get_current_metrics():
 @system_bp.route('/metrics/history', methods=['GET'])
 @jwt_required()
 def get_metrics_history():
-    hours  = min(request.args.get('hours', default=1, type=int), 24)
+    hours = max(1, min(request.args.get('hours', default=1, type=int), 24))
     cutoff = (datetime.utcnow() - timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')
 
     with db_connection() as conn:
