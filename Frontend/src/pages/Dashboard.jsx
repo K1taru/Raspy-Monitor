@@ -1,6 +1,7 @@
 import { useStepUp } from '../components/StepUp';
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { useSearchParams } from 'react-router-dom';
 import {
   Cpu,
   MemoryStick,
@@ -27,8 +28,13 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
   const [metrics, setMetrics] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview');
   const [hardwareControls, setHardwareControls] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab = ['overview', 'charts', 'processes', 'control', 'cicd'].includes(requestedTab)
+    && (requestedTab !== 'control' || (user.is_admin && hardwareControls))
+    ? requestedTab : 'overview';
+  const setActiveTab = (tab) => setSearchParams(tab === 'overview' ? {} : { tab });
 
   useEffect(() => {
     axios.get('/capabilities')
