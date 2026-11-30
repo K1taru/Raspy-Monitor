@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,35 @@ TIME = '2026-11-30T10:00:00+00:00'
 
 
 class DashboardTests(unittest.TestCase):
+    def test_selected_project_gets_initial_github_check_before_regular_slot(self):
+        raspy = registry.Project(registry.RASPY_NAME, None)
+        portfolio = registry.Project('Portfolio', None, 'ci.yml', 'portfolio-pull')
+        monitor = cicd.GitHubMonitor()
+        raspy_checked = Event()
+        portfolio_checked = Event()
+        seen = []
+
+        def refresh(project):
+            seen.append(project.name)
+            (raspy_checked if project == raspy else portfolio_checked).set()
+
+        with patch.object(cicd, 'projects', return_value={raspy.name: raspy, portfolio.name: portfolio}), \
+             patch.object(cicd, 'REFRESH_SECONDS', 3600), \
+             patch.object(monitor, 'refresh', side_effect=refresh):
+            thread = monitor.start()
+            try:
+                self.assertTrue(raspy_checked.wait(3))
+                monitor.ensure_initial(portfolio)
+                monitor.ensure_initial(portfolio)
+                self.assertTrue(portfolio_checked.wait(3))
+            finally:
+                monitor.stop.set()
+                monitor.wake.set()
+                thread.join(3)
+
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(seen, [raspy.name, portfolio.name])
+
     def test_failed_current_build_is_visible_and_cached_on_github_error(self):
         run = {
             'id': 123, 'head_sha': HEAD, 'status': 'completed', 'conclusion': 'failure',

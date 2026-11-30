@@ -5,9 +5,11 @@ import os
 import re
 import stat
 import subprocess
+from collections import deque
 from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
 from threading import Event, Lock, Thread
+from time import monotonic
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -17,6 +19,9 @@ from services.cicd_projects import OWNER, RASPY_NAME, RELEASE_ROOT, projects, tr
 SHA = re.compile(r'[0-9a-f]{40}')
 WORD = re.compile(r'[a-z][a-z0-9_-]{0,49}')
 REFRESH_SECONDS = 600
+DISCOVERY_SECONDS = 15
+INITIAL_REFRESH_LIMIT = 2
+INITIAL_REFRESH_WINDOW = 3600
 
 
 def now():
@@ -116,10 +121,20 @@ class GitHubMonitor:
         self.lock = Lock()
         self.values = {}
         self.stop = Event()
+        self.wake = Event()
+        self.pending = set()
+        self.in_flight = None
+        self.initial_refreshes = deque()
 
     def snapshot(self, project):
         with self.lock:
             return dict(self.values.get(project, {}))
+
+    def ensure_initial(self, project):
+        with self.lock:
+            if project not in self.values and project != self.in_flight:
+                self.pending.add(project)
+                self.wake.set()
 
     def refresh(self, project):
         for source, fetch in (('actions', workflow_snapshot), ('deployments', deployment_snapshot)):
@@ -135,19 +150,42 @@ class GitHubMonitor:
     def start(self):
         def collect():
             last = None
+            next_regular = monotonic()
             while not self.stop.is_set():
                 registered = projects()
+                now_time = monotonic()
                 with self.lock:
                     self.values = {project: value for project, value in self.values.items()
                                    if registered.get(project.name) == project}
-                ordered = list(registered)
-                index = (ordered.index(last) + 1) % len(ordered) if last in registered else 0
-                last = ordered[index]
-                # One project per slot caps the shared unauthenticated GitHub budget.
-                self.refresh(registered[last])
-                self.stop.wait(REFRESH_SECONDS)
+                    self.pending = {project for project in self.pending
+                                    if registered.get(project.name) == project and project not in self.values}
+                    while self.initial_refreshes and now_time - self.initial_refreshes[0] >= INITIAL_REFRESH_WINDOW:
+                        self.initial_refreshes.popleft()
+                    if self.pending and len(self.initial_refreshes) < INITIAL_REFRESH_LIMIT:
+                        project = next(project for project in registered.values() if project in self.pending)
+                        self.pending.remove(project)
+                        self.initial_refreshes.append(now_time)
+                    elif now_time >= next_regular:
+                        ordered = list(registered)
+                        index = (ordered.index(last) + 1) % len(ordered) if last in registered else 0
+                        last = ordered[index]
+                        project = registered[last]
+                        self.pending.discard(project)
+                        next_regular = now_time + REFRESH_SECONDS
+                    else:
+                        project = None
+                    self.in_flight = project
+                if project is None:
+                    self.wake.wait(min(DISCOVERY_SECONDS, max(0, next_regular - now_time)))
+                    self.wake.clear()
+                    continue
+                self.refresh(project)
+                with self.lock:
+                    self.in_flight = None
 
-        Thread(target=collect, name='cicd-github', daemon=True).start()
+        thread = Thread(target=collect, name='cicd-github', daemon=True)
+        thread.start()
+        return thread
 
 
 def probe_ready(port, path):

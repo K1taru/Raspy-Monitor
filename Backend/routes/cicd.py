@@ -24,10 +24,12 @@ def status():
     project = registered.get(request.args.get('project', RASPY_NAME))
     if project is None:
         return error('unknown_project', 'This project is no longer registered', 404)
+    monitor = current_app.extensions['cicd_monitor']
+    monitor.ensure_initial(project)
     return jsonify(
         repository=project.repository, workflow=project.workflow, projects=list(registered),
         allow_pull=current_app.config['PRODUCTION'] and project.allow_pull,
-        github=current_app.extensions['cicd_monitor'].snapshot(project),
+        github=monitor.snapshot(project),
         pi=cicd.pi_snapshot(project, is_ready),
     )
 
