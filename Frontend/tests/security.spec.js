@@ -29,8 +29,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
     '-c', 'import sys,pyotp; print(pyotp.TOTP(sys.argv[1]).now())', seed,
   ], { encoding: 'utf8' }).trim();
   const initialCode = code();
-  await page.getByLabel('Authenticator code').fill(initialCode);
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await page.getByLabel('Authenticator code, digit 1').fill(initialCode);
   await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /charts/i }).click();
   await expect(page.locator('.recharts-wrapper').first()).toBeVisible();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { ArrowRight, Terminal } from 'lucide-react';
 import '../styles/Login.css';
@@ -10,10 +10,51 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [digits, setDigits] = useState(Array(6).fill(''));
+  const codeInputs = useRef([]);
+  const submitting = useRef(false);
+  const formRef = useRef(null);
+  const isCodeStage = stage === 'confirm' || stage === 'totp';
+
+  function updateCode(index, value) {
+    const clean = value.replace(/[^0-9]/g, '').slice(0, 6);
+    const next = [...digits];
+    const start = clean.length > 1 ? 0 : index;
+    if (clean.length > 1) next.fill('');
+    for (let offset = 0; offset < Math.max(1, clean.length); offset++) {
+      if (start + offset < 6) next[start + offset] = clean.slice(offset, offset + 1);
+    }
+    setDigits(next);
+    setError('');
+    const focusIndex = clean.length > 1 ? Math.min(clean.length, 5)
+      : clean.length === 1 ? Math.min(index + 1, 5) : index;
+    codeInputs.current[focusIndex]?.focus();
+  }
+
+  function autoSubmit(event) {
+    const form = event.currentTarget;
+    const code = codeInputs.current.map(input => input?.value || '').join('');
+    if (isCodeStage && /^[0-9]{6}$/.test(code) && form.checkValidity()) {
+      form.requestSubmit();
+    }
+  }
+
+  useEffect(() => {
+    if (isCodeStage && digits.every(part => part.length === 1)) {
+      autoSubmit({ currentTarget: formRef.current });
+    }
+  }, [digits]);
+
   async function submit(event) {
     event.preventDefault();
+    if (submitting.current) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
+    if (isCodeStage) {
+      data.totp = codeInputs.current.map(input => input.value).join('');
+      if (!/^[0-9]{6}$/.test(data.totp)) return;
+    }
+    submitting.current = true;
     setError('');
     setBusy(true);
     try {
@@ -22,11 +63,13 @@ export default function Login({ onLogin }) {
         const response = await axios.post('/auth/login', data, { headers: { 'X-CSRF-Token': csrf } });
         setChallenge({ csrf, passwordUpdate: response.data.password_update_required });
         form.reset();
+        setDigits(Array(6).fill(''));
         setStage(response.data.next === 'enroll' ? 'activate' : 'totp');
       } else {
         const paths = { activate: '/auth/enroll', confirm: '/auth/enroll/confirm', totp: '/auth/mfa' };
         const response = await axios.post(paths[stage], data, { headers: { 'X-CSRF-Token': challenge.csrf } });
         form.reset();
+        setDigits(Array(6).fill(''));
         if (stage === 'activate') {
           setEnrollment(response.data);
           setStage('confirm');
@@ -36,12 +79,17 @@ export default function Login({ onLogin }) {
         }
       }
     } catch (err) {
+      if (isCodeStage) {
+        setDigits(Array(6).fill(''));
+        codeInputs.current[0]?.focus();
+      }
       setError(err.response?.data?.error || 'Sign-in request failed. Try again.');
       if (err.response?.data?.code === 'challenge_failed') {
         setEnrollment(null);
         setStage('password');
       }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -77,7 +125,7 @@ export default function Login({ onLogin }) {
               <p className="field-hint">Keep this key private. Use the next code if one was already accepted.</p>
             </div>
           )}
-          <form key={stage} className="login-form" onSubmit={submit}>
+          <form ref={formRef} key={stage} className="login-form" onSubmit={submit} aria-busy={busy}>
             {error && <p role="alert" className="error-message">{error}</p>}
             {stage === 'password' && <>
               <label>Username<input name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
@@ -85,20 +133,45 @@ export default function Login({ onLogin }) {
             </>}
             {stage === 'activate' && <label>Activation code<input name="activation_code" autoComplete="off" autoFocus required />
               <span className="field-hint">This code expires 10 minutes after it is issued.</span></label>}
-            {(stage === 'confirm' || stage === 'totp') && <label>Authenticator code<input name="totp" inputMode="numeric"
-              autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} autoFocus required />
-              <span className="field-hint">Six digits from your authenticator app.</span></label>}
             {stage === 'confirm' && challenge.passwordUpdate && <label>New password<input name="new_password" type="password"
-              autoComplete="new-password" minLength={15} maxLength={128} required />
+              autoComplete="new-password" minLength={15} maxLength={128} required onBlur={event => {
+                if (!event.relatedTarget?.closest('.login-back')) autoSubmit({ currentTarget: event.target.form });
+              }} />
               <span className="field-hint">Use 15–128 characters. Passphrases and spaces are welcome.</span></label>}
-            <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
+            {isCodeStage && <fieldset className="otp-field">
+              <legend>Authenticator code</legend>
+              <div className="otp-boxes">
+                {digits.map((value, index) => <input key={index}
+                  ref={element => { codeInputs.current[index] = element; }}
+                  aria-label={`Authenticator code, digit ${index + 1}`}
+                  aria-describedby="otp-hint" aria-invalid={Boolean(error)}
+                  inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  pattern="[0-9]" placeholder="–" value={value} readOnly={busy}
+                  autoFocus={index === 0} required onFocus={event => event.target.select()}
+                  onChange={event => updateCode(index, event.target.value)}
+                  onPaste={event => {
+                    event.preventDefault();
+                    if (busy) return;
+                    updateCode(index, event.clipboardData.getData('text'));
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Backspace' && !value && index > 0) {
+                      event.preventDefault();
+                      updateCode(index - 1, digits[index - 1].slice(0, -1));
+                      codeInputs.current[index - 1]?.focus();
+                    }
+                  }} />)}
+              </div>
+              <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
+            </fieldset>}
+            {isCodeStage ? <p className="otp-status" role="status">{busy ? 'Verifying…' : ''}</p> : <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
               {busy ? 'Verifying…' : stage === 'password' ? 'Continue securely' : 'Verify and continue'}
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
-            </button>
+            </button>}
           </form>
           {stage !== 'password' && <button className="login-back" type="button" disabled={busy} onClick={() => {
-            setStage('password'); setEnrollment(null); setChallenge(null); setError('');
-          }}>Start over</button>}
+            setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
+          }}>Back to sign in</button>}
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>
         </section>
       </div>

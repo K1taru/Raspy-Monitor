@@ -279,6 +279,24 @@
 .enrollment-qr img { display: block; max-width: 100%; height: auto; }
 .enrollment-key { display: block; padding: .75rem; border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-primary); background: var(--bg-secondary); overflow-wrap: anywhere; user-select: all; }
 .error-message { margin: 0; animation: none; font-size: .88rem; }
+.login-card { animation: surface-enter 240ms cubic-bezier(.215, .61, .355, 1); }
+.login-card .login-form { animation: surface-enter 180ms cubic-bezier(.215, .61, .355, 1); }
 .login-back:focus-visible, .login-submit:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
 @media (max-width: 760px) { .login-container { display: block; max-width: 480px; } .login-intro { display: none; } .login-mobile-brand { display: flex; margin-bottom: 1.5rem; } }
 @media (prefers-reduced-motion: reduce) { .login-page *, .login-page *::before, .login-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* One box per digit; each input can also accept a pasted full code. */
+.otp-field { display: grid; gap: .65rem; min-width: 0; padding: 0; margin: 0; border: 0; }
+.otp-field legend { margin-bottom: .65rem; color: var(--text-primary); font-size: .88rem; font-weight: 600; }
+.otp-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; }
+.login-form .otp-boxes input { min-width: 0; min-height: 60px; padding: .75rem .25rem; text-align: center; font: 600 1.5rem var(--font-mono); letter-spacing: 0; transition: border-color 150ms ease, background-color 150ms ease, opacity 150ms ease; }
+.otp-boxes input::placeholder { color: var(--text-secondary); opacity: .55; }
+.otp-boxes input[aria-invalid="true"] { border-color: var(--accent-danger); }
+.otp-boxes input[readonly] { opacity: .65; }
+.otp-status { min-height: 1.5rem; margin: 0; text-align: center; color: var(--text-secondary); font-size: .88rem; }
+.otp-status:not(:empty), .login-form .error-message { animation: surface-enter 180ms cubic-bezier(.215, .61, .355, 1); }
+.login-back { transition: color 150ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .login-form .otp-boxes input, .login-back { transition: none; }
+  .login-card, .login-card .login-form, .otp-status:not(:empty), .login-form .error-message { animation: none; }
+}
