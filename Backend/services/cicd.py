@@ -3,22 +3,17 @@
 import json
 import os
 import re
+import stat
 import subprocess
 from datetime import datetime, timezone
-from pathlib import Path
+from http.client import HTTPConnection, HTTPException
 from threading import Event, Lock, Thread
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from services.cicd_projects import OWNER, RASPY_NAME, RELEASE_ROOT, projects, trusted
 
-REPOSITORY = 'K1taru/Raspy-Monitor'
-WORKFLOW = 'release.yml'
-API = f'https://api.github.com/repos/{REPOSITORY}'
-PULL_SERVICE = 'raspy-monitor-pull.service'
-PULL_TIMER = 'raspy-monitor-pull.timer'
-APP_SERVICE = 'raspy-monitor.service'
-RELEASE_ROOT = Path(__file__).resolve().parents[2]
 SHA = re.compile(r'[0-9a-f]{40}')
 WORD = re.compile(r'[a-z][a-z0-9_-]{0,49}')
 REFRESH_SECONDS = 600
@@ -51,9 +46,9 @@ def word(value):
     return value if isinstance(value, str) and WORD.fullmatch(value) else None
 
 
-def github_json(path, **params):
+def github_json(project, path, **params):
     query = '?' + urlencode(params) if params else ''
-    request = Request(API + path + query, headers={
+    request = Request(f'https://api.github.com/repos/{project.repository}{path}{query}', headers={
         'Accept': 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'raspy-monitor-cicd-dashboard',
@@ -72,7 +67,7 @@ def run_summary(run):
     if not run_id or not sha:
         return None
     actor = run.get('actor')
-    owner_run = isinstance(actor, dict) and actor.get('login') == 'K1taru'
+    owner_run = isinstance(actor, dict) and actor.get('login') == OWNER
     return {
         'id': run_id, 'sha': sha, 'status': word(run.get('status')),
         'conclusion': word(run.get('conclusion')), 'updated_at': date(run.get('updated_at')),
@@ -80,14 +75,14 @@ def run_summary(run):
     }
 
 
-def workflow_snapshot():
-    head = revision(github_json('/git/ref/heads/main')['object']['sha'])
+def workflow_snapshot(project):
+    head = revision(github_json(project, '/git/ref/heads/main')['object']['sha'])
     if not head:
         raise ValueError('Invalid main revision')
-    path = f'/actions/workflows/{WORKFLOW}/runs'
+    path = f'/actions/workflows/{project.workflow}/runs'
     query = {'branch': 'main', 'event': 'push'}
-    recent = github_json(path, **query, per_page=5)['workflow_runs']
-    current = github_json(path, **query, head_sha=head, actor='K1taru', per_page=10)['workflow_runs']
+    recent = github_json(project, path, **query, per_page=5)['workflow_runs']
+    current = github_json(project, path, **query, head_sha=head, actor=OWNER, per_page=10)['workflow_runs']
     runs = [summary for run in recent if (summary := run_summary(run))]
     main_run = next((summary for run in current
                      if (summary := run_summary(run)) and summary['sha'] == head
@@ -95,17 +90,17 @@ def workflow_snapshot():
     return {'main_sha': head, 'main_run': main_run, 'runs': runs}
 
 
-def deployment_snapshot():
-    records = github_json('/deployments', environment='production', per_page=10)
+def deployment_snapshot(project):
+    records = github_json(project, '/deployments', environment='production', per_page=10)
     deployments = []
     for record in records:
         deployment_id = identifier(record.get('id'))
         sha = revision(record.get('sha'))
         payload = record.get('payload')
         if (not deployment_id or not sha or not isinstance(payload, dict)
-                or payload.get('source') != 'raspy-monitor-pull'):
+                or payload.get('source') != project.deployment_source):
             continue
-        statuses = github_json(f'/deployments/{deployment_id}/statuses', per_page=1)
+        statuses = github_json(project, f'/deployments/{deployment_id}/statuses', per_page=1)
         status = statuses[0] if statuses else {}
         deployments.append({
             'id': deployment_id, 'sha': sha, 'status': word(status.get('state')),
@@ -122,41 +117,64 @@ class GitHubMonitor:
         self.values = {}
         self.stop = Event()
 
-    def snapshot(self):
+    def snapshot(self, project):
         with self.lock:
-            return dict(self.values)
+            return dict(self.values.get(project, {}))
 
-    def refresh(self):
+    def refresh(self, project):
         for source, fetch in (('actions', workflow_snapshot), ('deployments', deployment_snapshot)):
             try:
-                data = fetch()
+                data = fetch(project)
                 entry = {'state': 'current', 'checked_at': now(), 'data': data}
             except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-                previous = self.snapshot().get(source, {})
+                previous = self.snapshot(project).get(source, {})
                 entry = {**previous, 'state': 'stale' if previous.get('data') else 'unavailable'}
             with self.lock:
-                self.values[source] = entry
+                self.values.setdefault(project, {})[source] = entry
 
     def start(self):
         def collect():
+            last = None
             while not self.stop.is_set():
-                self.refresh()
+                registered = projects()
+                with self.lock:
+                    self.values = {project: value for project, value in self.values.items()
+                                   if registered.get(project.name) == project}
+                ordered = list(registered)
+                index = (ordered.index(last) + 1) % len(ordered) if last in registered else 0
+                last = ordered[index]
+                # One project per slot caps the shared unauthenticated GitHub budget.
+                self.refresh(registered[last])
                 self.stop.wait(REFRESH_SECONDS)
 
         Thread(target=collect, name='cicd-github', daemon=True).start()
 
 
-def deployment_root():
-    releases = RELEASE_ROOT.parent
-    if (revision(RELEASE_ROOT.name) and releases.name == 'releases'
-            and releases.parent.name == '.deploy'):
-        return releases.parent
-    return None
+def probe_ready(port, path):
+    connection = HTTPConnection('127.0.0.1', port, timeout=2)
+    try:
+        connection.request('GET', path)
+        return 200 <= connection.getresponse().status < 300
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def open_state(path):
+    if path.parent.is_symlink():
+        raise OSError('State directory is a symlink')
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    stream = os.fdopen(fd, 'rb')
+    if not trusted(os.fstat(stream.fileno()), stat.S_ISREG):
+        stream.close()
+        raise OSError('Expected a trusted regular state file')
+    return stream
 
 
 def state_sha(path):
     try:
-        with path.open('rb') as stream:
+        with open_state(path) as stream:
             state = json.loads(stream.read(4096))
         return revision(state.get('sha')) if isinstance(state, dict) else None
     except (OSError, ValueError, RecursionError):
@@ -166,7 +184,7 @@ def state_sha(path):
 def current_sha(root):
     try:
         target = (root / 'current').resolve(strict=True)
-        if target.parent == (root / 'releases').resolve(strict=True) and target.is_dir():
+        if target.parent == root / 'releases' and target.is_dir():
             return revision(target.name)
     except (OSError, RuntimeError):
         pass
@@ -175,7 +193,7 @@ def current_sha(root):
 
 def local_events(root):
     try:
-        with (root / 'logs' / 'deploy.jsonl').open('rb') as stream:
+        with open_state(root / 'logs' / 'deploy.jsonl') as stream:
             size = stream.seek(0, os.SEEK_END)
             stream.seek(max(0, size - 32768))
             lines = stream.read(32768).splitlines()
@@ -211,18 +229,19 @@ def systemctl(*args):
     ).stdout
 
 
-def unit_states():
+def unit_states(project):
     units = {}
+    names = [name for name in (project.app_unit, project.pull_unit, project.timer_unit) if name]
     try:
         output = systemctl(
             'show', '--property=Id,LoadState,ActiveState,Result,UnitFileState',
-            APP_SERVICE, PULL_SERVICE, PULL_TIMER,
+            *names,
         )
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return units
     for block in output.split('\n\n'):
         fields = dict(line.split('=', 1) for line in block.splitlines() if '=' in line)
-        if fields.get('Id') in {APP_SERVICE, PULL_SERVICE, PULL_TIMER}:
+        if fields.get('Id') in names:
             units[fields['Id']] = {
                 'available': fields.get('LoadState') == 'loaded',
                 'state': word(fields.get('ActiveState')), 'result': word(fields.get('Result')),
@@ -231,15 +250,20 @@ def unit_states():
     return units
 
 
-def pi_snapshot(is_ready):
-    root = deployment_root()
+def pi_snapshot(project, is_ready):
+    root = project.root
     if root is None:
         return {'configured': False}
-    units = unit_states()
+    units = unit_states(project)
+    raspy = project.name == RASPY_NAME
+    ready = is_ready() if raspy else None
+    if project.readiness is not None:
+        ready = probe_ready(*project.readiness)
     return {
-        'configured': True, 'checked_at': now(), 'running_sha': RELEASE_ROOT.name,
+        'configured': True, 'checked_at': now(), 'running_sha': RELEASE_ROOT.name if raspy else None,
         'current_sha': current_sha(root), 'known_good_sha': state_sha(root / 'last-good.json'),
-        'pending': (root / 'pending.json').is_file(), 'ready': is_ready(),
-        'app': units.get(APP_SERVICE), 'pull': units.get(PULL_SERVICE),
-        'timer': units.get(PULL_TIMER), 'events': local_events(root),
+        'pending': (root / 'pending.json').is_file(), 'ready': ready,
+        'app': units.get(project.app_unit), 'has_app_unit': project.app_service,
+        'pull': units.get(project.pull_unit),
+        'timer': units.get(project.timer_unit), 'events': local_events(root),
     }

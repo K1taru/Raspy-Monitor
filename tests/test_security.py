@@ -17,6 +17,7 @@ from app import create_app
 from core import authentication
 from database import db_connection
 from database.db import DB_PATH
+from services.cicd_projects import Project
 
 
 ORIGIN = os.environ['PUBLIC_ORIGIN']
@@ -108,21 +109,30 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(status.status_code, 200)
         self.assertEqual(status.json['repository'], 'K1taru/Raspy-Monitor')
         self.assertEqual(status.headers['Cache-Control'], 'no-store')
-        with patch('routes.cicd.cicd.deployment_root', return_value=Path('/fixture/.deploy')), \
+        project = Project('Worker', Path('/fixture/Worker/.deploy'), allow_pull=True)
+        read_only = Project('Website', Path('/fixture/Website/.deploy'))
+        projects = {project.name: project, read_only.name: read_only}
+        check = '/cicd/check?project=Worker'
+        with patch('routes.cicd.projects', return_value=projects), \
              patch('routes.cicd.cicd.systemctl') as command:
-            self.assertEqual(self.request('/cicd/check').json['code'], 'admin_required')
+            self.assertEqual(self.request(check).json['code'], 'admin_required')
+            self.assertEqual(self.request('/cicd/status?project=../Worker', read=True).status_code, 404)
             self.client = self.app.test_client()
             totp = self.enroll('pipeline-admin', admin=True)
-            self.assertEqual(self.request('/cicd/check').json['code'], 'step_up_failed')
+            self.assertEqual(self.request(check).json['code'], 'step_up_failed')
             command.assert_not_called()
             future = authentication.now() + 30
             with patch.object(authentication, 'now', return_value=future):
                 fields = {'password': PASSWORD, 'totp': totp.at(future), 'unit': 'ignored.service'}
-                self.assertEqual(self.request('/cicd/check', fields, headers={'X-CSRF-Token': 'wrong'})
+                self.assertEqual(self.request(check, fields, headers={'X-CSRF-Token': 'wrong'})
                                  .json['code'], 'csrf_failed')
-                self.assertEqual(self.request('/cicd/check', fields).status_code, 202)
-                self.assertEqual(self.request('/cicd/check', fields).json['code'], 'step_up_failed')
-            command.assert_called_once_with('--no-block', 'start', 'raspy-monitor-pull.service')
+                self.assertEqual(self.request(check, fields).status_code, 202)
+                self.assertEqual(self.request(check, fields).json['code'], 'step_up_failed')
+            for offset, name, code in [(60, 'Website', 503), (90, '../Worker', 404)]:
+                with patch.object(authentication, 'now', return_value=future + offset):
+                    fields['totp'] = totp.at(future + offset)
+                    self.assertEqual(self.request(f'/cicd/check?project={name}', fields).status_code, code)
+            command.assert_called_once_with('--no-block', 'start', 'worker-pull.service')
 
     def test_migration_admin_step_up_and_replay(self):
         generator = self.enroll('legacy', admin=True, legacy=True)

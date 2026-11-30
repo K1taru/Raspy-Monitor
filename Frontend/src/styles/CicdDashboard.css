@@ -16,11 +16,41 @@
   margin: 0 0 .25rem;
 }
 
+.cicd-header > div {
+  min-width: 0;
+}
+
+.cicd-project-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .5rem;
+  color: var(--text-secondary);
+}
+
+.cicd-project-picker select {
+  min-height: 44px;
+  max-width: min(100%, 20rem);
+  padding: .5rem .75rem;
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.cicd-project-picker select:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 .cicd-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 1rem;
+  animation: surface-enter 180ms ease-out;
 }
 
 .cicd-panel {

@@ -13,6 +13,8 @@ Read [design.md](references/design.md) for authorization, permissions, runtime a
 
 Run `python3 scripts/bootstrap.py --help` for standalone native-app bootstrap from a verified artifact. It runs without Codex or Raspy Monitor.
 
+For a verified public Pi pull pipeline, use the [Raspy Monitor enrollment contract](https://github.com/K1taru/Raspy-Monitor/blob/main/setup/CICD-DASHBOARD.md#enrollment-contract-v1) when preparing its project-specific units and monitoring descriptor. Install the descriptor on the Pi only after verifying the deployment layout and readiness probe.
+
 Apply [operations.md](references/operations.md) for the manual settings checklist, bootstrap, rollback, and network/runner checks. Block activation unless the runner is isolated from untrusted workflows. Never register a runner, deploy, publish, change a firewall, or modify GitHub settings when the request is only to generate files. For maintenance, preserve host settings, review the diff, verify changes locally and update the shared commit pin after publication.
 
 Run `python3 scripts/verify.py` for the three [forward-test prompts](tests/prompts.md). Also run actionlint and shellcheck when available. Use local simulation and a dry run first. Say which live checks still need an authorized staging deployment. Package with `python3 scripts/package.py <output.zip>`. Keep responses concise and use tables for comparisons.

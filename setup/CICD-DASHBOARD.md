@@ -1,16 +1,16 @@
 # CI/CD dashboard and project onboarding
 
-Open **CI/CD** in Raspy Monitor. The dashboard shows three distinct views of production:
+Open **CI/CD** and choose a project. Raspy Monitor is included by default. Installed projects under the same `~/srv/source` directory appear once their operator enrolls them. The dashboard shows three distinct views of production:
 
 | View | Source | What to look for |
 | --- | --- | --- |
-| GitHub Actions | Current `main` SHA and `release.yml` push runs | A failed hosted test appears here even though the Pi never attempted a deployment. The first owner run is shown separately from recent runs. A passing run still needs a valid artifact. |
-| Reported to GitHub | Recent production deployment records created by the Raspy Monitor puller | A successful report describes the result observed at deployment time. Reporting can lag the Pi or fail independently. |
-| Live on the Pi | Running release, `.deploy/current`, last known good SHA, readiness, user units, and recent local events | Compare the three SHAs during a rollout. Check recent attempts and the pull service result when a rollout fails. |
+| GitHub Actions | Current `main` SHA and the project's workflow push runs | A failed hosted test appears here even though the Pi never attempted a deployment. The first owner run is shown separately from recent runs. A passing run still needs a valid artifact. |
+| Reported to GitHub | Recent production deployment records created by the selected project's puller | A successful report describes the result observed at deployment time. Reporting can lag the Pi or fail independently. |
+| Live on the Pi | `.deploy/current`, last known good SHA, optional readiness probe, user units, and recent local events | The selected release is a pointer. Raspy Monitor can also show the revision of its own running process. |
 
-The browser reads Raspy Monitor every 15 seconds while the tab is open. The backend retrieves public GitHub results in the background about every 10 minutes to stay within the unauthenticated API budget. It timestamps the most recent successful fetch and marks previously fetched data stale after a failed fetch. Restarting Raspy Monitor clears this in-memory cache. The dashboard does not use the puller's GitHub token or expose journal contents.
+The browser checks the selected project every 15 seconds while the tab is open. The background collector rotates through projects, spending one GitHub refresh slot per project about every 10 minutes. For example, each of three projects refreshes about every 30 minutes. This keeps the request budget shared. The dashboard shows the last successful fetch time and marks cached data stale if the next fetch fails. Restarting Raspy Monitor clears the in-memory cache. The collector reads public GitHub data and requires no deployment credential.
 
-Administrators can select **Check for release** and confirm with their current password and a fresh authenticator code. This queues the existing `raspy-monitor-pull.service` on the Pi. The pull service still decides whether the current commit and artifact qualify. If it installs a release, Raspy Monitor may briefly disconnect while it restarts. Watch the Pi panel and event history for the result. The timer still runs on its own schedule.
+Administrators can select **Check for release** and confirm with their current password and a fresh authenticator code. This queues the selected project's existing pull service when the operator has enabled that control. The pull service still decides whether the current commit and artifact qualify. Watch the Pi panel and event history for the result. Each timer runs on its own schedule.
 
 Once this release is installed, verify all three views against the [GitHub Actions workflow](https://github.com/K1taru/Raspy-Monitor/actions/workflows/release.yml), [GitHub Deployments](https://github.com/K1taru/Raspy-Monitor/deployments), and the Pi's `systemctl --user` status and `/ready` probe. For the manual check, first test on staging or on an authorized healthy baseline with no pending release. Confirm a viewer can read the dashboard and only an administrator who completes step-up can queue the check. See [server operations](SERVER.md) for logs, artifact verification, and recovery.
 
@@ -28,7 +28,29 @@ Start with one project. Gather these details from its repository and actual runt
 1. Add GitHub-hosted checks and package verified ARM64 artifacts for the project. Use the project's real build and tests. For a container, publish an immutable image digest. For a cron app, keep its existing schedule and define a safe probe for its actual behavior.
 2. Adapt and verify a project-specific puller. Keep its tools outside release worktrees, require an eligible run for the exact remote commit, verify artifact identity and digest, and recheck the branch before activation. Give the puller its own scoped credential and retain a verified rollback target. Public projects stay on hosted runners.
 3. Rehearse a failed CI run, invalid artifact, stale head, failed readiness, and rollback with isolated fixtures. Confirm the installed units and baseline with a dry run, then use an authorized staging deployment before enabling the project's timer.
-4. Add the second project through a server-side registry after verifying its layout. Give each project a fixed repository, workflow, local state adapter, and optional pull action. Add a project picker once both adapters are working. Keep paths, probes, and unit names in trusted configuration and reject browser-supplied commands or paths. Review the GitHub request budget when adding projects.
-5. Add external health checks and deduplicated alerts if you need notifications when Raspy Monitor or the Pi goes offline. Keep alerts and each project's deploy schedule independent of the dashboard. Consider additional admin actions only after their authorization, audit, and recovery behavior are tested.
+4. Enroll the installed project using the contract below. Verify its workflow link, selected and known-good SHAs, timer, and readiness on the CI/CD tab. Enable the manual check only after reviewing the unit and confirming the puller behaves correctly in staging.
 
-Raspy Monitor is the first connected project. The registry, picker, and alerting are follow-up work once a second repository and its deployment details are available. See GitHub's [workflow runs](https://docs.github.com/en/rest/actions/workflow-runs), [deployment statuses](https://docs.github.com/en/rest/deployments/statuses), and [API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+### Enrollment contract v1
+
+For a public `K1taru/<RepoName>` repository, place the verified clone directly under `~/srv/source/<RepoName>` with its exact GitHub capitalization. Supported names contain letters, digits, hyphens, and underscores and start with a letter or digit. Let `<slug>` be that name in lowercase.
+
+- The deployment uses owner pushes to `main`, a GitHub-hosted workflow, and the normal verified pull process. The Pi uses `<slug>-pull.service` and `<slug>-pull.timer`. The app unit, if present and shown in the dashboard, is `<slug>.service`. Keep those names unique across projects.
+- If the puller reports GitHub Deployments, use environment `production` and a payload with `"source": "<slug>-pull"`. Local deployers use the normal `.deploy/current`, `.deploy/releases/<sha>`, `.deploy/last-good.json`, `.deploy/pending.json`, and `.deploy/logs/deploy.jsonl` layout.
+- After verifying the pipeline, create `~/srv/source/<RepoName>/.deploy/config/monitor.json` on the Pi as the deploy user (mode `0600`). Keep it outside fetched releases, along with the installed pull tools. The file and its parent directories must be owned by the deploy user and protected from group or world writes. Symlinks and ambiguous unit names are rejected. A regular clone without this file is ignored.
+
+The minimal descriptor is:
+
+```json
+{"version": 1}
+```
+
+Optional fields:
+
+| Field | Meaning |
+| --- | --- |
+| `workflow` | Verified workflow filename under `.github/workflows/`. Defaults to `release.yml`. |
+| `app_service` | Set to `true` only when the installed app uses `<slug>.service`. Defaults to `false`. |
+| `allow_pull` | Set to `true` to allow an administrator to queue the verified `<slug>-pull.service` after step-up. Defaults to `false`. |
+| `readiness` | Optional `{"port": <verified port>, "path": "<verified path>"}` for a side-effect-free HTTP GET on `127.0.0.1`. A 2xx response passes. Omit it for projects whose health check is a local command or freshness check. |
+
+The project appears on the next dashboard poll. Remove the descriptor to withdraw it from the dashboard. Its scheduled deployments are managed by its own timer. For alerts that work when Raspy Monitor or the Pi is offline, use an independent checker.

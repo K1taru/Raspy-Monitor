@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from services import cicd
+from services import cicd_projects as registry
 
 
 HEAD = 'b' * 40
@@ -21,21 +22,31 @@ class DashboardTests(unittest.TestCase):
             'actor': {'login': 'K1taru'}, 'run_attempt': 1, 'updated_at': TIME,
         }
         monitor = cicd.GitHubMonitor()
+        project = registry.projects()[registry.RASPY_NAME]
+        other = registry.Project('Other-App', None, 'build.yml', 'other-app-pull')
         with patch.object(cicd, 'github_json', side_effect=[
             {'object': {'sha': HEAD}}, {'workflow_runs': [run]},
             {'workflow_runs': [dict(run, id=456, run_attempt=2), run]},
             [{'id': 200, 'sha': BASELINE, 'payload': {'source': 'raspy-monitor-pull'}}],
             [{'state': 'success', 'created_at': TIME}],
         ]):
-            monitor.refresh()
-        initial = monitor.snapshot()
+            monitor.refresh(project)
+        initial = monitor.snapshot(project)
         self.assertEqual(initial['actions']['data']['main_run']['conclusion'], 'failure')
         self.assertEqual(initial['actions']['data']['main_run']['id'], '123')
         self.assertEqual(initial['deployments']['data']['deployments'][0]['sha'], BASELINE)
 
+        with patch.object(cicd, 'github_json', side_effect=[OSError, [
+            {'id': 200, 'sha': BASELINE, 'payload': {'source': 'raspy-monitor-pull'}},
+        ]]) as github:
+            monitor.refresh(other)
+            self.assertEqual(github.call_args.args[0], other)
+            self.assertEqual(monitor.snapshot(other)['deployments']['data']['deployments'], [])
+            self.assertEqual(monitor.snapshot(project), initial)
+
         with patch.object(cicd, 'github_json', side_effect=[OSError, []]):
-            monitor.refresh()
-        result = monitor.snapshot()
+            monitor.refresh(project)
+        result = monitor.snapshot(project)
         self.assertEqual(result['actions'], {**initial['actions'], 'state': 'stale'})
         self.assertEqual(result['deployments']['state'], 'current')
         self.assertEqual(result['deployments']['data']['deployments'], [])
@@ -49,16 +60,19 @@ class DashboardTests(unittest.TestCase):
             candidate.mkdir()
             (root / 'current').symlink_to(candidate)
             (root / 'last-good.json').write_text(json.dumps({'sha': BASELINE}))
+            (root / 'last-good.json').chmod(0o600)
             (root / 'pending.json').write_text('{}')
             logs = root / 'logs'
             logs.mkdir()
             event = {'sha': HEAD, 'time': TIME, 'stage': 'health', 'outcome': 'rolled-back',
                      'run': '100', 'extra': 'private field'}
             (logs / 'deploy.jsonl').write_text('invalid line\n' + json.dumps(event) + '\n')
+            (logs / 'deploy.jsonl').chmod(0o600)
             unit = ('Id=raspy-monitor-pull.service\nLoadState=loaded\n'
                     'ActiveState=failed\nResult=exit-code\n')
             with patch.object(cicd, 'RELEASE_ROOT', baseline), patch.object(cicd, 'systemctl', return_value=unit):
-                snapshot = cicd.pi_snapshot(lambda: False)
+                project = registry.Project(registry.RASPY_NAME, root, app_service=True)
+                snapshot = cicd.pi_snapshot(project, lambda: False)
             self.assertEqual(snapshot['running_sha'], BASELINE)
             self.assertEqual(snapshot['current_sha'], HEAD)
             self.assertEqual(snapshot['known_good_sha'], BASELINE)
@@ -66,3 +80,47 @@ class DashboardTests(unittest.TestCase):
             self.assertFalse(snapshot['ready'])
             self.assertTrue(snapshot['pending'])
             self.assertEqual(snapshot['events'], [{key: value for key, value in event.items() if key != 'extra'}])
+
+    def test_discovery_requires_an_explicit_trusted_descriptor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            raspy = source / registry.RASPY_NAME / '.deploy'
+
+            def enroll(name, **fields):
+                config = source / name / '.deploy' / 'config'
+                for folder in (source / name, config.parent, config):
+                    folder.mkdir(mode=0o700)
+                descriptor = config / 'monitor.json'
+                descriptor.write_text(json.dumps({'version': 1, **fields}))
+                descriptor.chmod(0o600)
+                return descriptor
+
+            (source / 'Plain-Clone').mkdir()
+            enroll('Worker', allow_pull=True)
+            enroll('Web-App', workflow='build.yaml', app_service=True,
+                   readiness={'port': 9000, 'path': '/health/ready'})
+            enroll('Wrong-Path', readiness={'port': 80, 'path': '//not-loopback'})
+            enroll('External-Host', readiness={'url': 'https://external.test/health'})
+            enroll('User-Script', unit='other.service')
+            enroll('Writable').chmod(0o666)
+            file = enroll('Linked')
+            file.unlink()
+            file.symlink_to(source / 'Worker' / '.deploy' / 'config' / 'monitor.json')
+            enroll('Ambiguous')
+            enroll('ambiguous')
+            enroll('Worker-pull', app_service=True)  # Collides with Worker's pull service.
+
+            with patch.object(registry, 'deployment_root', return_value=raspy):
+                result = registry.projects()
+            self.assertEqual(list(result), [registry.RASPY_NAME, 'Web-App'])
+            project = result['Web-App']
+            self.assertEqual(project.repository, 'K1taru/Web-App')
+            self.assertEqual(project.pull_unit, 'web-app-pull.service')
+            self.assertFalse(project.allow_pull)
+            self.assertEqual(project.readiness, (9000, '/health/ready'))
+            with patch.object(cicd, 'probe_ready', return_value=True) as ready, \
+                 patch.object(cicd, 'unit_states', return_value={}):
+                snapshot = cicd.pi_snapshot(project, lambda: self.fail('Probed the Raspy Monitor process'))
+            ready.assert_called_once_with(9000, '/health/ready')
+            self.assertTrue(snapshot['ready'])
+            self.assertIsNone(snapshot['running_sha'])
