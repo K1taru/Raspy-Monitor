@@ -91,4 +91,4 @@ The start reports the already healthy release even if the timer deployed that SH
 
 For manual updates as the host operator, pull the reviewed main commit with `git pull --ff-only`, obtain its build artifact, then run `bash .deploy/tools/deploy.sh --manual "$(git rev-parse HEAD)" /path/to/release.tgz`. This uses the same readiness and rollback checks.
 
-Service output is in the user journal. Deployment events are in `.deploy/logs/deploy.jsonl` and can be read by an optional monitoring tool. Verify persistent journal storage for cross-boot logs. Each app continues to deploy without a Raspy Monitor instance.
+Service output is in the user journal. The [CI/CD dashboard](CICD-DASHBOARD.md) shows recent events from `.deploy/logs/deploy.jsonl` alongside hosted build results, reported deployments, and live Pi status. Verify persistent journal storage for cross-boot logs. Each app continues to deploy without a Raspy Monitor instance.
