@@ -29,10 +29,9 @@ def health_check():
     return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()}), 200
 
 
-@frontend_bp.route('/ready', methods=['GET'])
-def readiness():
+def is_ready():
     if not os.path.isfile(os.path.join(_FRONTEND_DIR, 'index.html')) or not os.path.isfile(DB_PATH):
-        return jsonify({'status': 'unavailable'}), 503
+        return False
     try:
         with db_connection() as conn:
             conn.execute('SELECT id FROM users LIMIT 1').fetchone()
@@ -40,6 +39,13 @@ def readiness():
         if url:
             redis_client(url).ping()
     except (OSError, sqlite3.Error, RedisError):
+        return False
+    return True
+
+
+@frontend_bp.route('/ready', methods=['GET'])
+def readiness():
+    if not is_ready():
         return jsonify({'status': 'unavailable'}), 503
     return jsonify({'status': 'ready'})
 
@@ -53,7 +59,7 @@ def capabilities():
 @frontend_bp.route('/', defaults={'path': ''})
 @frontend_bp.route('/<path:path>')
 def serve_frontend(path):
-    if path.split('/')[0] in {'auth', 'metrics', 'system', 'processes'}:
+    if path.split('/')[0] in {'auth', 'metrics', 'system', 'processes', 'cicd'}:
         abort(404)
     target = os.path.join(_FRONTEND_DIR, path)
     if path and os.path.isfile(target):

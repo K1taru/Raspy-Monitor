@@ -17,6 +17,8 @@ from routes.auth import auth_bp
 from routes.metrics import metrics_bp
 from routes.system import system_bp
 from routes.dist import frontend_bp
+from routes.cicd import cicd_bp
+from services.cicd import GitHubMonitor
 from services.metrics import start_collector
 from services.fan_curve import start_fan_controller
 
@@ -32,11 +34,14 @@ def create_app(overrides=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(metrics_bp)
     app.register_blueprint(system_bp)
+    app.register_blueprint(cicd_bp)
     app.register_blueprint(frontend_bp)
 
     init_db()
+    monitor = app.extensions['cicd_monitor'] = GitHubMonitor()
     if app.config['START_BACKGROUND']:
         start_collector()
+        monitor.start()
         if hardware_controls_enabled():
             start_fan_controller()
     return app

@@ -101,6 +101,29 @@ class AuthenticationTests(unittest.TestCase):
                 create_app({'START_BACKGROUND': False})
         self.assertIsNotNone(authentication.password_problem('123456789012345'))
 
+    def test_cicd_status_and_pull_authorization(self):
+        self.assertEqual(self.request('/cicd/status', read=True).status_code, 401)
+        self.enroll('pipeline-viewer')
+        status = self.request('/cicd/status', read=True)
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json['repository'], 'K1taru/Raspy-Monitor')
+        self.assertEqual(status.headers['Cache-Control'], 'no-store')
+        with patch('routes.cicd.cicd.deployment_root', return_value=Path('/fixture/.deploy')), \
+             patch('routes.cicd.cicd.systemctl') as command:
+            self.assertEqual(self.request('/cicd/check').json['code'], 'admin_required')
+            self.client = self.app.test_client()
+            totp = self.enroll('pipeline-admin', admin=True)
+            self.assertEqual(self.request('/cicd/check').json['code'], 'step_up_failed')
+            command.assert_not_called()
+            future = authentication.now() + 30
+            with patch.object(authentication, 'now', return_value=future):
+                fields = {'password': PASSWORD, 'totp': totp.at(future), 'unit': 'ignored.service'}
+                self.assertEqual(self.request('/cicd/check', fields, headers={'X-CSRF-Token': 'wrong'})
+                                 .json['code'], 'csrf_failed')
+                self.assertEqual(self.request('/cicd/check', fields).status_code, 202)
+                self.assertEqual(self.request('/cicd/check', fields).json['code'], 'step_up_failed')
+            command.assert_called_once_with('--no-block', 'start', 'raspy-monitor-pull.service')
+
     def test_migration_admin_step_up_and_replay(self):
         generator = self.enroll('legacy', admin=True, legacy=True)
         self.assertEqual(self.request('/auth/verify', read=True).json['user']['id'], '41')
