@@ -19,6 +19,7 @@ import {
 import SystemChart from '../components/SystemChart';
 import ProcessList from '../components/ProcessList';
 import SystemControls from '../components/SystemControls';
+import CicdDashboard from '../components/CicdDashboard';
 import '../styles/Dashboard.css';
 
 function Dashboard({ user, onLogout, onSessionEnded }) {
@@ -437,16 +438,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <SystemControls />
           </div>
         )}
-        {activeTab === 'cicd' && (
-          <section className="cicd-view" aria-labelledby="cicd-title">
-            <div className="cicd-placeholder">
-              <div className="cicd-icon"><GitBranch size={32} aria-hidden="true" /></div>
-              <span className="cicd-label">CI/CD</span>
-              <h2 id="cicd-title">Feature coming soon</h2>
-              <p>Monitor deployments, manage releases, and control your pipeline here.</p>
-            </div>
-          </section>
-        )}
+        {activeTab === 'cicd' && <CicdDashboard isAdmin={user.is_admin} />}
       </main>
 
       {/* Footer */}

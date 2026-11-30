@@ -31,6 +31,9 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   const initialCode = code();
   await page.getByLabel('Authenticator code, digit 1').fill(initialCode);
   await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'CI/CD', exact: true }).click();
+  await expect(page.getByText('Pi deployment state is available when Raspy Monitor runs from an installed release.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open GitHub Actions' })).toBeVisible();
   await page.getByRole('button', { name: /charts/i }).click();
   await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
   await page.getByRole('button', { name: /control/i }).click();

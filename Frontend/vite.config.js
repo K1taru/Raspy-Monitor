@@ -32,6 +32,10 @@ export default defineConfig(({ mode }) => {
           target: `http://127.0.0.1:${backendPort}`,
           changeOrigin: true,
         },
+        '/cicd': {
+          target: `http://127.0.0.1:${backendPort}`,
+          changeOrigin: true,
+        },
         '/health': {
           target: `http://127.0.0.1:${backendPort}`,
           changeOrigin: true,

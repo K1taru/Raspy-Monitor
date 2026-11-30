@@ -1,0 +1,154 @@
+.cicd-dashboard {
+  max-width: 90rem;
+  margin-inline: auto;
+}
+
+.cicd-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: .5rem 0 1rem;
+}
+
+.cicd-header h2 {
+  margin: 0 0 .25rem;
+}
+
+.cicd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.cicd-panel {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+
+.cicd-panel :is(h3, h4) {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0 0 .75rem;
+  text-transform: none;
+}
+
+.cicd-panel h4 {
+  font-size: .88rem;
+}
+
+.cicd-muted,
+.cicd-list small,
+.cicd-facts small {
+  color: var(--text-secondary);
+  font-size: .85rem;
+}
+
+.cicd-panel .cicd-muted,
+.cicd-notice {
+  margin: .75rem 0;
+}
+
+.cicd-notice {
+  padding: .65rem .85rem;
+  border-left: 2px solid var(--accent-secondary);
+  background: var(--bg-secondary);
+}
+
+.cicd-facts {
+  display: grid;
+  gap: .55rem;
+  margin: .75rem 0 1rem;
+}
+
+.cicd-facts div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.cicd-facts dt {
+  color: var(--text-secondary);
+}
+
+.cicd-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.cicd-facts small {
+  display: block;
+  margin-top: .2rem;
+}
+
+.cicd-status {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: .8rem;
+}
+
+.cicd-status::first-letter {
+  text-transform: uppercase;
+}
+
+.cicd-status--good { color: var(--accent-primary); }
+.cicd-status--bad { color: #ff859f; }
+.cicd-status--attention { color: var(--accent-warning); }
+
+.cicd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cicd-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .7rem;
+  padding: .65rem 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.cicd-list li > div {
+  flex: 1 1 10rem;
+}
+
+.cicd-list small {
+  display: block;
+}
+
+.cicd-link,
+.cicd-sha {
+  color: var(--accent-secondary);
+  text-underline-offset: .2em;
+}
+
+.cicd-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+}
+
+.cicd-check {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+}
+
+@media (max-width: 860px) {
+  .cicd-grid { grid-template-columns: 1fr; }
+}
