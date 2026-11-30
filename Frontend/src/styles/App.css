@@ -502,9 +502,15 @@ dialog::backdrop {
   box-shadow: 0 24px 80px rgba(0, 0, 0, .65);
 }
 .step-up-dialog::backdrop { background: rgba(2, 7, 12, .78); }
+.step-up-dialog[open] { animation: surface-enter 220ms cubic-bezier(.215, .61, .355, 1); }
+.step-up-dialog[open]::backdrop { animation: backdrop-enter 220ms cubic-bezier(.215, .61, .355, 1); }
 @keyframes surface-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .step-up-dialog .login-form { gap: 1rem; }
 .step-up-dialog h2 { margin: 0; font-size: 1.4rem; text-transform: none; letter-spacing: 0; }
@@ -516,4 +522,10 @@ dialog::backdrop {
 @media (max-width: 480px) { .step-up-actions { flex-direction: column-reverse; } .step-up-dialog .step-up-actions .btn { width: 100%; } }
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after, .loading-spinner { animation: none; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

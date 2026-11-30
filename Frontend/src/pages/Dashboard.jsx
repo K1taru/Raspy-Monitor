@@ -14,6 +14,7 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
+  GitBranch,
 } from 'lucide-react';
 import SystemChart from '../components/SystemChart';
 import ProcessList from '../components/ProcessList';
@@ -157,7 +158,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       </header>
 
       {/* Navigation */}
-      <nav className="dashboard-nav">
+      <nav className="dashboard-nav" aria-label="Dashboard sections">
         <button
           className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`}
           onClick={() => setActiveTab('overview')}
@@ -190,6 +191,14 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             </button>
           </>
         )}
+        <button
+          className={`nav-item ${activeTab === 'cicd' ? 'active' : ''}`}
+          aria-pressed={activeTab === 'cicd'}
+          onClick={() => setActiveTab('cicd')}
+        >
+          <GitBranch size={18} aria-hidden="true" />
+          CI/CD
+        </button>
       </nav>
 
       {/* Main Content */}
@@ -428,12 +437,22 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <SystemControls />
           </div>
         )}
+        {activeTab === 'cicd' && (
+          <section className="cicd-view" aria-labelledby="cicd-title">
+            <div className="cicd-placeholder">
+              <div className="cicd-icon"><GitBranch size={32} aria-hidden="true" /></div>
+              <span className="cicd-label">CI/CD</span>
+              <h2 id="cicd-title">Feature coming soon</h2>
+              <p>Monitor deployments, manage releases, and control your pipeline here.</p>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Footer */}
       <footer className="dashboard-footer">
         <div className="footer-content">
-          <span>Raspy Monitor v1.0</span>
+          <span>Raspy Monitor</span>
           <span>•</span>
           <span>Last updated: {new Date(metrics.timestamp).toLocaleTimeString()}</span>
           <span>•</span>

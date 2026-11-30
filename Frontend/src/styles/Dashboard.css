@@ -96,6 +96,8 @@
 }
 
 .nav-item {
+  flex-shrink: 0;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -110,7 +112,7 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: color 150ms ease, background-color 150ms ease;
   position: relative;
 }
 
@@ -144,6 +146,19 @@
   padding: 1rem 1.5rem;
   overflow-y: auto;
 }
+
+.dashboard-content > * { animation: surface-enter 200ms cubic-bezier(.215, .61, .355, 1); }
+.nav-item:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -4px; }
+.account-menu summary { transition: border-color 150ms ease, background-color 150ms ease; }
+.account-menu summary > svg { transition: transform 180ms ease-in-out; }
+.account-menu[open] .account-menu-panel { animation: surface-enter 180ms cubic-bezier(.215, .61, .355, 1); }
+.account-menu-panel button { transition: background-color 150ms ease; }
+.cicd-view { display: grid; place-items: center; min-height: min(55dvh, 480px); }
+.cicd-placeholder { width: min(100%, 560px); padding: clamp(1.5rem, 5vw, 3rem); text-align: center; border: 1px solid var(--border-bright); border-radius: 16px; background: var(--bg-card); }
+.cicd-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 1.5rem; border: 1px solid var(--border-bright); border-radius: 16px; background: var(--bg-secondary); color: var(--accent-primary); }
+.cicd-label { color: var(--accent-primary); font: 600 .75rem var(--font-mono); letter-spacing: .12em; }
+.cicd-placeholder h2 { margin: .75rem 0; font-size: clamp(1.3rem, 4vw, 1.75rem); text-transform: none; letter-spacing: 0; }
+.cicd-placeholder p { max-width: 36ch; margin: 0 auto; color: var(--text-secondary); line-height: 1.7; }
 
 .overview-grid {
   display: grid;
