@@ -135,23 +135,24 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
         </div>
 
         <div className="header-right">
-          <div className="user-info">
-            <span className="user-name">{user.username}</span>
-            {user.is_admin && <span className="admin-badge">ADMIN</span>}
-          </div>
-          <button className="btn btn-secondary" onClick={() => stepUp({
-            title: 'Change password', url: '/auth/change-password', newPassword: true,
-            onSuccess: onSessionEnded,
-          })}>Change password</button>
-          <button className="btn btn-secondary" onClick={() => stepUp({
-            title: 'Remove authenticator', url: '/auth/mfa/disable',
-            description: 'You will be signed out. Ask the operator for an activation code to enroll again.',
-            onSuccess: onSessionEnded,
-          })}>Remove authenticator</button>
-          <button className="btn btn-secondary" onClick={onLogout}>
-            <LogOut size={16} />
-            Logout
-          </button>
+          <details className="account-menu">
+            <summary aria-label="Account menu"><span className="user-info"><span className="user-name">{user.username}</span>
+              {user.is_admin && <span className="admin-badge">ADMIN</span>}</span>
+              <span className="account-menu-label">Account</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <div className="account-menu-panel">
+              <span className="account-menu-heading">ACCOUNT SECURITY</span>
+              <button type="button" onClick={() => stepUp({
+                title: 'Change password', url: '/auth/change-password', newPassword: true,
+                onSuccess: onSessionEnded,
+              })}>Change password</button>
+              <button className="account-danger" type="button" onClick={() => stepUp({
+                title: 'Remove authenticator', url: '/auth/mfa/disable',
+                description: 'You will be signed out. Ask the operator for an activation code to enroll again.',
+                onSuccess: onSessionEnded,
+              })}>Remove authenticator</button>
+              <button type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Sign out</button>
+            </div>
+          </details>
         </div>
       </header>
 

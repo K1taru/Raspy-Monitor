@@ -249,3 +249,36 @@
     font-size: 1.75rem;
   }
 }
+
+/* Authentication workspace */
+.login-page { min-height: 100dvh; padding: clamp(1rem, 4vw, 3rem); overflow: visible; }
+.login-container { max-width: 1040px; gap: clamp(1.5rem, 5vw, 5rem); align-items: stretch; }
+.login-intro { display: flex; flex-direction: column; padding: 1.5rem 0; min-width: 0; }
+.login-intro > div:last-child { margin: auto 0; }
+.login-brand, .login-mobile-brand { display: flex; align-items: center; gap: .65rem; color: var(--accent-primary); font: 700 .9rem var(--font-display); letter-spacing: .12em; }
+.login-intro .login-intro-headline { max-width: 12ch; margin: 1rem 0; font: 700 clamp(2.5rem, 5vw, 4.5rem)/1.12 var(--font-display); letter-spacing: -.025em; background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.login-intro p { max-width: 36ch; color: var(--text-secondary); font-size: 1.05rem; }
+.login-eyebrow { color: var(--text-secondary); font: 600 .76rem var(--font-mono); letter-spacing: .12em; }
+.login-card { width: 100%; align-self: center; max-width: 480px; padding: clamp(1.5rem, 4vw, 2.5rem); border: 1px solid var(--border-bright); border-radius: 18px; animation: none; box-shadow: var(--shadow-card); }
+.login-card::before { display: none; }
+.login-mobile-brand { display: none; }
+.login-header { text-align: left; margin: 1.75rem 0; }
+.login-header h1 { color: var(--text-primary); background: none; -webkit-text-fill-color: currentColor; text-shadow: none; font-size: clamp(1.45rem, 3vw, 1.9rem); line-height: 1.25; letter-spacing: 0; text-transform: none; }
+.login-header p { margin-top: .5rem; color: var(--text-secondary); }
+.login-form { display: grid; gap: 1rem; }
+.login-form label { display: grid; gap: .45rem; color: var(--text-primary); font-size: .88rem; font-weight: 600; }
+.login-form input { display: block; width: 100%; min-height: 48px; padding: .7rem .85rem; border: 1px solid var(--border-bright); border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font: 1rem var(--font-body); }
+.login-form input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-color: var(--accent-primary); }
+.field-hint { color: var(--text-secondary); font-size: .78rem; font-weight: 400; line-height: 1.5; }
+.login-form .login-submit { display: flex; align-items: center; justify-content: center; gap: .65rem; width: 100%; min-height: 48px; margin: .4rem 0 0; padding: .7rem 1rem; font-size: .85rem; }
+.login-back { display: block; min-height: 44px; margin: .6rem auto 0; padding: .5rem 1rem; border: 0; background: transparent; color: var(--text-secondary); font: 600 .85rem var(--font-body); cursor: pointer; }
+.login-back:hover { color: var(--accent-primary); }
+.login-footnote { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--text-secondary); font-size: .75rem; text-align: center; }
+.enrollment-panel { display: grid; gap: .7rem; margin-bottom: 1.25rem; color: var(--text-secondary); font-size: .82rem; }
+.enrollment-qr { display: grid; place-items: center; width: fit-content; margin: 0 auto; padding: .7rem; border-radius: 10px; background: white; }
+.enrollment-qr img { display: block; max-width: 100%; height: auto; }
+.enrollment-key { display: block; padding: .75rem; border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-primary); background: var(--bg-secondary); overflow-wrap: anywhere; user-select: all; }
+.error-message { margin: 0; animation: none; font-size: .88rem; }
+.login-back:focus-visible, .login-submit:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+@media (max-width: 760px) { .login-container { display: block; max-width: 480px; } .login-intro { display: none; } .login-mobile-brand { display: flex; margin-bottom: 1.5rem; } }
+@media (prefers-reduced-motion: reduce) { .login-page *, .login-page *::before, .login-page *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

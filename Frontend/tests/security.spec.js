@@ -20,9 +20,9 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await page.goto(origin);
   await page.getByLabel('Username').fill('browser-test');
   await page.getByLabel('Password', { exact: true }).fill('Browser fixture sample passphrase');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue securely' }).click();
   await page.getByLabel('Activation code').fill('browser-fixture-activation');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page.getByAltText('Authenticator setup QR code')).toBeVisible();
   const seed = await page.locator('code').innerText();
   const code = () => execFileSync(process.env.RASPY_TEST_PYTHON, [
@@ -30,7 +30,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   ], { encoding: 'utf8' }).trim();
   const initialCode = code();
   await page.getByLabel('Authenticator code').fill(initialCode);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /charts/i }).click();
   await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
@@ -39,7 +39,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await page.getByLabel('Current password').fill('Browser fixture sample passphrase');
   await expect.poll(code, { timeout: 35_000, intervals: [500] }).not.toBe(initialCode);
   await page.getByLabel('Fresh authenticator code').fill(code());
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('button', { name: 'Confirm action' }).click();
   await expect(page.getByText('System rebooting...')).toBeVisible();
 
   violations.push(...await page.evaluate(() => window.raspyCspViolations));
@@ -54,7 +54,8 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   violations.push(...await page.evaluate(() => window.raspyCspViolations));
   violations.push(...await tab.evaluate(() => window.raspyCspViolations));
   expect(violations).toEqual([]);
-  await page.getByRole('button', { name: 'Logout' }).click();
+  await page.locator('.account-menu summary').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Username')).toBeVisible();
   await tab.reload();
   await expect(tab.getByLabel('Username')).toBeVisible();

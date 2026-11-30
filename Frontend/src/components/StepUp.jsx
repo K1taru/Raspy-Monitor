@@ -13,9 +13,11 @@ export default function StepUpProvider({ children }) {
   const [busy, setBusy] = useState(false);
   const dialog = useRef(null);
   const pending = useRef(false);
+  const trigger = useRef(null);
 
   function confirm(options) {
     if (dialog.current.open) return;
+    trigger.current = document.activeElement;
     setError('');
     setAction(options);
     dialog.current.showModal();
@@ -26,12 +28,12 @@ export default function StepUpProvider({ children }) {
     if (pending.current) return;
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
-    form.reset();
     pending.current = true;
     setBusy(true);
     setError('');
     try {
       const response = await protectedPost(action.url, { ...action.payload, ...fields });
+      form.reset();
       dialog.current.close();
       action.onSuccess?.(response.data);
     } catch (err) {
@@ -45,22 +47,27 @@ export default function StepUpProvider({ children }) {
   return (
     <Context.Provider value={confirm}>
       {children}
-      <dialog ref={dialog} aria-labelledby="step-up-title" onCancel={(event) => {
+      <dialog className="step-up-dialog" ref={dialog} aria-labelledby="step-up-title" aria-describedby="step-up-description" onCancel={(event) => {
         if (pending.current) event.preventDefault();
-      }} onClose={() => setAction(null)}>
+      }} onClose={() => { setAction(null); trigger.current?.focus(); }}>
         {action && (
           <form className="login-form" onSubmit={submit}>
+            <span className="step-up-kicker">IDENTITY CHECK</span>
             <h2 id="step-up-title">{action.title}</h2>
-            {action.description && <p>{action.description}</p>}
-            {error && <p role="alert">{error}</p>}
-            <label>Current password <input name="password" type="password" autoComplete="current-password" required /></label>
+            <p id="step-up-description">{action.description || 'Confirm this action with your current password and a fresh authenticator code.'}</p>
+            {error && <p className="error-message" role="alert">{error}</p>}
+            <label>Current password <input name="password" type="password" autoComplete="current-password" autoFocus required /></label>
             <label>Fresh authenticator code <input name="totp" autoComplete="one-time-code"
-              inputMode="numeric" pattern="[0-9]{6}" required /></label>
+              inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
+              <span className="field-hint">Use a code you have not submitted before.</span></label>
             {action.newPassword && <label>New password <input name="new_password" type="password"
-              autoComplete="new-password" required /></label>}
-            <button className="btn btn-primary" disabled={busy}>Confirm</button>
-            <button className="btn btn-secondary" type="button" disabled={busy}
-              onClick={() => dialog.current.close()}>Cancel</button>
+              autoComplete="new-password" minLength={15} maxLength={128} required />
+              <span className="field-hint">Use 15–128 characters; spaces and passphrases are supported.</span></label>}
+            <div className="step-up-actions">
+              <button className="btn btn-secondary" type="button" disabled={busy}
+                onClick={() => dialog.current.close()}>Cancel</button>
+              <button className="btn btn-primary" disabled={busy}>{busy ? 'Verifying…' : 'Confirm action'}</button>
+            </div>
           </form>
         )}
       </dialog>
