@@ -10,9 +10,9 @@ Open **CI/CD** and choose a project. Raspy Monitor is included by default. Insta
 
 The browser checks the selected project every 15 seconds while the tab is open. The background collector rotates through projects, spending one GitHub refresh slot per project about every 10 minutes. For example, each of three projects refreshes about every 30 minutes. This keeps the request budget shared. The dashboard shows the last successful fetch time and marks cached data stale if the next fetch fails. Restarting Raspy Monitor clears the in-memory cache. The collector reads public GitHub data and requires no deployment credential.
 
-Administrators can select **Check for release** and confirm with their current password and a fresh authenticator code. This queues the selected project's existing pull service when the operator has enabled that control. The pull service still decides whether the current commit and artifact qualify. Watch the Pi panel and event history for the result. Each timer runs on its own schedule.
+Administrators can select **Check for release** without re-entering their password or authenticator code. The request still requires an active administrator session and a valid CSRF token. This queues the selected project's existing pull service when the operator has enabled that control. The pull service still decides whether the current commit and artifact qualify. Watch the Pi panel and event history for the result. Each timer runs on its own schedule.
 
-Once this release is installed, verify all three views against the [GitHub Actions workflow](https://github.com/K1taru/Raspy-Monitor/actions/workflows/release.yml), [GitHub Deployments](https://github.com/K1taru/Raspy-Monitor/deployments), and the Pi's `systemctl --user` status and `/ready` probe. For the manual check, first test on staging or on an authorized healthy baseline with no pending release. Confirm a viewer can read the dashboard and only an administrator who completes step-up can queue the check. See [server operations](SERVER.md) for logs, artifact verification, and recovery.
+Once this release is installed, verify all three views against the [GitHub Actions workflow](https://github.com/K1taru/Raspy-Monitor/actions/workflows/release.yml), [GitHub Deployments](https://github.com/K1taru/Raspy-Monitor/deployments), and the Pi's `systemctl --user` status and `/ready` probe. For the manual check, first test on staging or on an authorized healthy baseline with no pending release. Confirm a viewer can read the dashboard and only a signed-in administrator with a valid CSRF token can queue the check. See [server operations](SERVER.md) for logs, artifact verification, and recovery.
 
 ## Add another public project
 
@@ -50,7 +50,7 @@ Optional fields:
 | --- | --- |
 | `workflow` | Verified workflow filename under `.github/workflows/`. Defaults to `release.yml`. |
 | `app_service` | Set to `true` only when the installed app uses `<slug>.service`. Defaults to `false`. |
-| `allow_pull` | Set to `true` to allow an administrator to queue the verified `<slug>-pull.service` after step-up. Defaults to `false`. |
+| `allow_pull` | Set to `true` to allow an administrator to queue the verified `<slug>-pull.service` using their active session and CSRF token. Defaults to `false`. |
 | `readiness` | Optional `{"port": <verified port>, "path": "<verified path>"}` for a side-effect-free HTTP GET on `127.0.0.1`. A 2xx response passes. Omit it for projects whose health check is a local command or freshness check. |
 
 The project appears on the next dashboard poll. Remove the descriptor to withdraw it from the dashboard. Its scheduled deployments are managed by its own timer. For alerts that work when Raspy Monitor or the Pi is offline, use an independent checker.

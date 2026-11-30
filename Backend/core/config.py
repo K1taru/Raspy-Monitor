@@ -62,7 +62,7 @@ def init_app(app, overrides=None):
         RATELIMIT_HEADERS_ENABLED=True, RATELIMIT_KEY_PREFIX='raspy',
         RATELIMIT_STORAGE_OPTIONS={'socket_connect_timeout': 1, 'socket_timeout': 1,
                                    'wrap_exceptions': True} if redis_url else {},
-        JWT_TOKEN_LOCATION=['cookies'], JWT_ACCESS_TOKEN_EXPIRES=timedelta(minutes=15),
+        JWT_TOKEN_LOCATION=['cookies'], JWT_ACCESS_TOKEN_EXPIRES=timedelta(minutes=10),
         JWT_ALGORITHM='HS256', JWT_DECODE_ALGORITHMS=['HS256'],
         JWT_ENCODE_ISSUER=origin, JWT_DECODE_ISSUER=origin,
         JWT_ENCODE_AUDIENCE='raspy-monitor-web', JWT_DECODE_AUDIENCE='raspy-monitor-web',

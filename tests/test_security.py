@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pyotp
+from flask_jwt_extended import decode_token
 from redis import Redis
 from werkzeug.security import generate_password_hash
 
@@ -104,6 +105,7 @@ class AuthenticationTests(unittest.TestCase):
 
     def test_cicd_status_and_pull_authorization(self):
         self.assertEqual(self.request('/cicd/status', read=True).status_code, 401)
+        self.assertEqual(self.request('/cicd/check').status_code, 401)
         self.enroll('pipeline-viewer')
         status = self.request('/cicd/status', read=True)
         self.assertEqual(status.status_code, 200)
@@ -118,20 +120,17 @@ class AuthenticationTests(unittest.TestCase):
             self.assertEqual(self.request(check).json['code'], 'admin_required')
             self.assertEqual(self.request('/cicd/status?project=../Worker', read=True).status_code, 404)
             self.client = self.app.test_client()
-            totp = self.enroll('pipeline-admin', admin=True)
-            self.assertEqual(self.request(check).json['code'], 'step_up_failed')
+            self.enroll('pipeline-admin', admin=True)
+            self.assertEqual(self.request(check, headers={'X-CSRF-Token': 'wrong'})
+                             .json['code'], 'csrf_failed')
+            csrf = self.csrf
+            self.csrf = None
+            self.assertEqual(self.request(check).json['code'], 'csrf_failed')
+            self.csrf = csrf
             command.assert_not_called()
-            future = authentication.now() + 30
-            with patch.object(authentication, 'now', return_value=future):
-                fields = {'password': PASSWORD, 'totp': totp.at(future), 'unit': 'ignored.service'}
-                self.assertEqual(self.request(check, fields, headers={'X-CSRF-Token': 'wrong'})
-                                 .json['code'], 'csrf_failed')
-                self.assertEqual(self.request(check, fields).status_code, 202)
-                self.assertEqual(self.request(check, fields).json['code'], 'step_up_failed')
-            for offset, name, code in [(60, 'Website', 503), (90, '../Worker', 404)]:
-                with patch.object(authentication, 'now', return_value=future + offset):
-                    fields['totp'] = totp.at(future + offset)
-                    self.assertEqual(self.request(f'/cicd/check?project={name}', fields).status_code, code)
+            self.assertEqual(self.request(check, {'unit': 'ignored.service'}).status_code, 202)
+            for name, code in [('Website', 503), ('../Worker', 404)]:
+                self.assertEqual(self.request(f'/cicd/check?project={name}').status_code, code)
             command.assert_called_once_with('--no-block', 'start', 'worker-pull.service')
 
     def test_migration_admin_step_up_and_replay(self):
@@ -220,11 +219,23 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(self.password_login('replace-factor').json['next'], 'enroll')
 
     def test_session_absolute_expiry(self):
+        started = authentication.now()
         self.enroll('expiry')
-        with db_connection(write=True) as conn:
-            conn.execute("UPDATE auth_sessions SET expires = 0 WHERE user_id = (SELECT id FROM users WHERE username='expiry')")
-        self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
-        self.assertEqual(self.request('/auth/refresh').status_code, 401)
+        with self.app.app_context():
+            claims = decode_token(self.client.get_cookie('__Host-raspy-access', domain='raspy.test').value)
+        self.assertEqual(claims['exp'] - claims['iat'], 10 * 60)
+        with db_connection() as conn:
+            expires = conn.execute("SELECT expires FROM auth_sessions WHERE id = ?", (claims['sid'],)).fetchone()['expires']
+        self.assertGreaterEqual(expires, started + 3 * 60 * 60)
+        self.assertLessEqual(expires, authentication.now() + 3 * 60 * 60)
+        with patch.object(authentication, 'now', return_value=expires - 1):
+            response = self.request('/auth/refresh')
+            self.assertEqual(response.status_code, 200)
+            refresh_cookie = self.client.get_cookie('__Host-raspy-refresh', domain='raspy.test')
+            self.assertEqual(refresh_cookie.max_age, 1)
+        with patch.object(authentication, 'now', return_value=expires):
+            self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
+            self.assertEqual(self.request('/auth/refresh').status_code, 401)
 
     def test_storage_unavailable(self):
         from redis.exceptions import ConnectionError

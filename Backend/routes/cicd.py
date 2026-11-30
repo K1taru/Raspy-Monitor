@@ -33,8 +33,8 @@ def status():
 
 
 @cicd_bp.post('/check')
-@limiter.shared_limit('15/minute', scope='step_up_ip')
-@admin_required
+@limiter.limit('15/minute')
+@admin_required(require_step_up=False)
 def check_for_release():
     project = projects().get(request.args.get('project', RASPY_NAME))
     if project is None:

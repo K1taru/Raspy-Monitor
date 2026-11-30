@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { ArrowUpRight, GitBranch, Play, Server } from 'lucide-react';
-import { useStepUp } from './StepUp';
+import { protectedPost } from '../api';
 import '../styles/CicdDashboard.css';
 
 const DEFAULT_PROJECT = 'Raspy-Monitor';
@@ -86,7 +86,20 @@ export default function CicdDashboard({ isAdmin }) {
   const [observation, setObservation] = useState(null);
   const [connectionError, setConnectionError] = useState(false);
   const [message, setMessage] = useState('');
-  const stepUp = useStepUp();
+  const [checking, setChecking] = useState(false);
+
+  async function checkForRelease() {
+    setChecking(true);
+    setMessage('');
+    try {
+      const { data } = await protectedPost(`/cicd/check?project=${encodeURIComponent(project)}`);
+      setMessage(data.message);
+    } catch (error) {
+      setMessage(error.response?.data?.error || error.message || 'Release check failed.');
+    } finally {
+      setChecking(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,13 +158,8 @@ export default function CicdDashboard({ isAdmin }) {
         </div>
         {isAdmin && snapshot?.allow_pull && (
           <button className="btn btn-secondary cicd-check" type="button"
-            disabled={connectionError || !pi.pull?.available || ['active', 'activating'].includes(pi.pull.state)}
-            onClick={() => stepUp({
-              title: 'Check for release',
-              url: `/cicd/check?project=${encodeURIComponent(project)}`,
-              description: `Run the Pi’s verified pull service for ${project}. Installing a verified release may restart that app.`,
-              onSuccess: ({ message: result }) => setMessage(result),
-            })}>
+            disabled={checking || connectionError || !pi.pull?.available || ['active', 'activating'].includes(pi.pull.state)}
+            onClick={checkForRelease}>
             <Play size={16} aria-hidden="true" /> Check for release
           </button>
         )}

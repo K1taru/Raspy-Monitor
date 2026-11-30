@@ -18,7 +18,7 @@ from core.extensions import jwt
 from core.security import error, matches
 from database import db_connection
 
-SESSION_SECONDS = 12 * 60 * 60
+SESSION_SECONDS = 3 * 60 * 60
 CONTEXT_PASSWORDS = frozenset({
     'raspymonitor', 'raspymonitoradmin', 'raspymonitorviewer',
     'raspymonitorpassword', 'raspberrypimonitor', 'raspberrypiadmin',

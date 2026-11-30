@@ -9,14 +9,17 @@ from core.security import error
 from database import db_connection
 
 
-def admin_required(fn):
+def admin_required(fn=None, *, require_step_up=True):
+    if fn is None:
+        return lambda view: admin_required(view, require_step_up=require_step_up)
+
     @wraps(fn)
     def wrapper(*args, **kwargs):
         verify_jwt_in_request()
         if not g.auth_user['is_admin']:
             audit('admin_denied', g.auth_user['id'])
             return error('admin_required', 'Admin access required', 403)
-        if request.method == 'POST':
+        if request.method == 'POST' and require_step_up:
             data = request.get_json(silent=True)
             with db_connection(write=True) as conn:
                 user = step_up(conn, data if isinstance(data, dict) else {})
