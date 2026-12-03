@@ -42,8 +42,10 @@ function Status({ value }) {
   </span>;
 }
 
-function Revision({ sha, repoUrl }) {
-  return sha ? <a className="cicd-sha" href={`${repoUrl}/commit/${sha}`} title={sha}>
+function Revision({ sha, repoUrl, subject }) {
+  return sha ? <a className={subject ? 'cicd-sha cicd-revision' : 'cicd-sha'}
+    href={`${repoUrl}/commit/${sha}`} title={subject || sha}>
+    {subject && <span className="cicd-revision-subject">{subject}</span>}
     <code>{sha.slice(0, 8)}</code>
   </a> : 'Unknown';
 }
@@ -78,16 +80,22 @@ function GithubLink({ repoUrl, path, children }) {
   </a>;
 }
 
-function PiStatus({ pi, repoUrl, now }) {
+function PiStatus({ pi, repoUrl, releaseTitles, now }) {
   if (!pi.configured) return <p className="cicd-empty cicd-muted">Pi deployment state is available when Raspy Monitor runs from an installed release.</p>;
   return (
     <>
       <dl className="cicd-facts">
         <div><dt>Readiness</dt><dd>{pi.ready == null ? 'No probe configured'
           : <Status value={pi.ready ? 'ready' : 'not_ready'} />}</dd></div>
-        {pi.running_sha && <div><dt>Running release</dt><dd><Revision repoUrl={repoUrl} sha={pi.running_sha} /></dd></div>}
-        <div><dt>Selected release</dt><dd><Revision repoUrl={repoUrl} sha={pi.current_sha} /></dd></div>
-        <div><dt>Last known good</dt><dd><Revision repoUrl={repoUrl} sha={pi.known_good_sha} /></dd></div>
+        {pi.running_sha && <div><dt>Running release</dt><dd>
+          <Revision repoUrl={repoUrl} sha={pi.running_sha} subject={releaseTitles?.[pi.running_sha]} />
+        </dd></div>}
+        <div><dt>Selected release</dt><dd>
+          <Revision repoUrl={repoUrl} sha={pi.current_sha} subject={releaseTitles?.[pi.current_sha]} />
+        </dd></div>
+        <div><dt>Last known good</dt><dd>
+          <Revision repoUrl={repoUrl} sha={pi.known_good_sha} subject={releaseTitles?.[pi.known_good_sha]} />
+        </dd></div>
         {pi.has_app_unit && <div><dt>App service</dt><dd><Status value={pi.app?.state} /></dd></div>}
         <div><dt>Pull service</dt><dd><Status value={pi.pull?.state} />
           {pi.pull?.result && <small>Last result: {pi.pull.result}</small>}</dd></div>
@@ -252,7 +260,7 @@ export default function CicdDashboard({ isAdmin }) {
         {snapshot && <div className="cicd-board">
           <section className="cicd-panel" aria-labelledby="cicd-pi">
             <h3 id="cicd-pi"><Server size={19} aria-hidden="true" /> Live on the Pi</h3>
-            <PiStatus pi={pi} repoUrl={repoUrl} now={now} />
+            <PiStatus pi={pi} repoUrl={repoUrl} releaseTitles={snapshot.github?.release_titles} now={now} />
           </section>
 
           <div className="cicd-panel cicd-activity">

@@ -22,6 +22,7 @@ REFRESH_SECONDS = 600
 DISCOVERY_SECONDS = 15
 INITIAL_REFRESH_LIMIT = 2
 INITIAL_REFRESH_WINDOW = 3600
+TITLE_LOOKUPS_PER_HOUR = 4
 
 
 def now():
@@ -51,6 +52,13 @@ def word(value):
     return value if isinstance(value, str) and WORD.fullmatch(value) else None
 
 
+def commit_subject(message):
+    if not isinstance(message, str) or not (lines := message.strip().splitlines()):
+        return None
+    subject = ' '.join(lines[0].split())
+    return subject if len(subject) <= 512 else subject[:511] + '…'
+
+
 def github_json(project, path, **params):
     query = '?' + urlencode(params) if params else ''
     request = Request(f'https://api.github.com/repos/{project.repository}{path}{query}', headers={
@@ -73,10 +81,12 @@ def run_summary(run):
         return None
     actor = run.get('actor')
     owner_run = isinstance(actor, dict) and actor.get('login') == OWNER
+    commit = run.get('head_commit')
     return {
         'id': run_id, 'sha': sha, 'status': word(run.get('status')),
         'conclusion': word(run.get('conclusion')), 'updated_at': date(run.get('updated_at')),
         'first_owner_attempt': owner_run and run.get('run_attempt') == 1,
+        'commit_title': commit_subject(commit.get('message')) if isinstance(commit, dict) else None,
     }
 
 
@@ -125,6 +135,7 @@ class GitHubMonitor:
         self.pending = set()
         self.in_flight = None
         self.initial_refreshes = deque()
+        self.title_lookups = deque(maxlen=TITLE_LOOKUPS_PER_HOUR)
 
     def snapshot(self, project):
         with self.lock:
@@ -146,6 +157,37 @@ class GitHubMonitor:
                 entry = {**previous, 'state': 'stale' if previous.get('data') else 'unavailable'}
             with self.lock:
                 self.values.setdefault(project, {})[source] = entry
+
+        if project.root is not None:
+            self.refresh_release_titles(project)
+
+    def refresh_release_titles(self, project):
+        snapshot = self.snapshot(project)
+        actions = snapshot.get('actions', {}).get('data', {})
+        runs = [*actions.get('runs', []), actions.get('main_run')]
+        available = {
+            **snapshot.get('release_titles', {}),
+            **{run['sha']: run['commit_title'] for run in runs if run and run.get('commit_title')},
+        }
+        shas = dict.fromkeys(sha for sha in release_shas(project).values() if sha)
+        titles = {sha: available[sha] for sha in shas if sha in available}
+        for sha in shas:
+            if sha in titles:
+                continue
+            checked_at = monotonic()
+            if (len(self.title_lookups) == TITLE_LOOKUPS_PER_HOUR
+                    and checked_at - self.title_lookups[0] < 3600):
+                break
+            self.title_lookups.append(checked_at)
+            try:
+                commit = github_json(project, f'/git/commits/{sha}')
+                if isinstance(commit, dict) and commit.get('sha') == sha:
+                    if title := commit_subject(commit.get('message')):
+                        titles[sha] = title
+            except (OSError, ValueError, RecursionError):
+                continue
+        with self.lock:
+            self.values[project]['release_titles'] = titles
 
     def start(self):
         def collect():
@@ -229,6 +271,14 @@ def current_sha(root):
     return None
 
 
+def release_shas(project):
+    return {
+        'running_sha': revision(RELEASE_ROOT.name) if project.name == RASPY_NAME else None,
+        'current_sha': current_sha(project.root),
+        'known_good_sha': state_sha(project.root / 'last-good.json'),
+    }
+
+
 def local_events(root):
     try:
         with open_state(root / 'logs' / 'deploy.jsonl') as stream:
@@ -298,8 +348,7 @@ def pi_snapshot(project, is_ready):
     if project.readiness is not None:
         ready = probe_ready(*project.readiness)
     return {
-        'configured': True, 'checked_at': now(), 'running_sha': RELEASE_ROOT.name if raspy else None,
-        'current_sha': current_sha(root), 'known_good_sha': state_sha(root / 'last-good.json'),
+        'configured': True, 'checked_at': now(), **release_shas(project),
         'pending': (root / 'pending.json').is_file(), 'ready': ready,
         'app': units.get(project.app_unit), 'has_app_unit': project.app_service,
         'pull': units.get(project.pull_unit),

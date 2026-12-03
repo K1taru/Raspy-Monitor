@@ -178,6 +178,11 @@
   border-top: 1px solid var(--border);
 }
 
+.cicd-facts div:has(.cicd-revision) {
+  display: grid;
+  gap: .15rem;
+}
+
 .cicd-facts dt,
 .cicd-branch-facts dt {
   color: var(--text-secondary);
@@ -185,6 +190,7 @@
 }
 
 .cicd-facts dd {
+  min-width: 0;
   margin: 0;
   font-size: .9rem;
   text-align: right;
@@ -324,6 +330,28 @@
 
 .cicd-sha code {
   font-family: var(--font-mono);
+}
+
+.cicd-revision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .6rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.cicd-revision-subject {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cicd-revision:focus-visible .cicd-revision-subject {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 @media (min-width: 56rem) {

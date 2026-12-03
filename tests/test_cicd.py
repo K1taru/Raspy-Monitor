@@ -111,6 +111,53 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue(snapshot['pending'])
             self.assertEqual(snapshot['events'], [{key: value for key, value in event.items() if key != 'extra'}])
 
+    def test_release_titles_use_workflow_subjects_and_cache_older_commit_lookups(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / '.deploy'
+            candidate = root / 'releases' / HEAD
+            candidate.mkdir(parents=True)
+            (root / 'current').symlink_to(candidate)
+            baseline_state = root / 'last-good.json'
+            baseline_state.write_text(json.dumps({'sha': BASELINE}))
+            baseline_state.chmod(0o600)
+            project = registry.Project(registry.RASPY_NAME, root)
+            monitor = cicd.GitHubMonitor()
+            calls = []
+
+            def github_json(_project, path, **_params):
+                calls.append(path)
+                if path == '/git/ref/heads/main':
+                    return {'object': {'sha': HEAD}}
+                if path.endswith('/runs'):
+                    return {'workflow_runs': [{
+                        'id': 42, 'head_sha': HEAD, 'head_commit': {
+                            'message': 'v2.4.0: Improve Pi readiness\n\nInternal release notes',
+                        },
+                    }]}
+                if path == '/deployments':
+                    return []
+                if path == f'/git/commits/{BASELINE}':
+                    if calls.count(path) == 1:
+                        raise OSError('GitHub unavailable')
+                    return {'sha': BASELINE, 'message': 'v2.3.0: Restore dashboard (#42)\n\nCommit body'}
+                self.fail(f'Unexpected GitHub request {path}')
+
+            with patch.object(cicd, 'RELEASE_ROOT', candidate), \
+                 patch.object(cicd, 'github_json', side_effect=github_json):
+                monitor.refresh(project)
+                snapshot = monitor.snapshot(project)
+                self.assertEqual(snapshot['actions']['state'], 'current')
+                self.assertEqual(snapshot['deployments']['state'], 'current')
+                self.assertEqual(snapshot['release_titles'], {HEAD: 'v2.4.0: Improve Pi readiness'})
+
+                monitor.refresh(project)
+                monitor.refresh(project)
+                self.assertEqual(monitor.snapshot(project)['release_titles'], {
+                    HEAD: 'v2.4.0: Improve Pi readiness',
+                    BASELINE: 'v2.3.0: Restore dashboard (#42)',
+                })
+                self.assertEqual(calls.count(f'/git/commits/{BASELINE}'), 2)
+
     def test_discovery_requires_an_explicit_trusted_descriptor(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)
