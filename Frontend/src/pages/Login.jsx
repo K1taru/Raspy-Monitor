@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { ArrowRight, Terminal } from 'lucide-react';
+import { Spinner } from '../components/LoadingStatus';
 import '../styles/Login.css';
 
 export default function Login({ onLogin }) {
@@ -105,28 +106,28 @@ export default function Login({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-container">
-        <aside className="login-intro">
+        <aside className="login-intro motion-enter-page">
           <div className="login-brand"><Terminal size={25} /> RASPY MONITOR</div>
           <div><span className="login-eyebrow">PRIVATE SYSTEM CONSOLE</span>
             <p className="login-intro-headline">Keep a clear view of your Pi.</p>
             <p>Live system health, history, and controls in one protected workspace.</p></div>
         </aside>
         <section className="login-card" aria-labelledby="login-title">
-          <div className="login-mobile-brand"><Terminal size={22} /> RASPY MONITOR</div>
-          <div className="login-header">
+          <div className="login-mobile-brand motion-enter"><Terminal size={22} /> RASPY MONITOR</div>
+          <div className="login-header motion-enter" key={stage}>
             <h1 id="login-title">{title}</h1>
             <p>{description}</p>
           </div>
           {stage === 'confirm' && enrollment && (
-            <div className="enrollment-panel">
+            <div className="enrollment-panel motion-enter">
               <div className="enrollment-qr"><img src={enrollment.qr} alt="Authenticator setup QR code" width="180" height="180" /></div>
               <p>Can’t scan? Enter this setup key in your authenticator:</p>
               <code className="enrollment-key">{enrollment.seed}</code>
               <p className="field-hint">Keep this key private. Use the next code if one was already accepted.</p>
             </div>
           )}
-          <form ref={formRef} key={stage} className="login-form" onSubmit={submit} aria-busy={busy}>
-            {error && <p role="alert" className="error-message">{error}</p>}
+          <form ref={formRef} key={`form-${stage}`} className="login-form motion-enter" onSubmit={submit} aria-busy={busy}>
+            {error && <p role="alert" className="error-message motion-enter">{error}</p>}
             {stage === 'password' && <>
               <label>Username<input name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
               <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -164,12 +165,15 @@ export default function Login({ onLogin }) {
               </div>
               <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
             </fieldset>}
-            {isCodeStage ? <p className="otp-status" role="status">{busy ? 'Verifying…' : ''}</p> : <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
+            {!isCodeStage && <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
               {busy ? 'Verifying…' : stage === 'password' ? 'Continue securely' : 'Verify and continue'}
-              {!busy && <ArrowRight size={18} aria-hidden="true" />}
+              <span className="login-submit-icon" aria-hidden="true">{busy ? <Spinner /> : <ArrowRight size={18} />}</span>
             </button>}
           </form>
-          {stage !== 'password' && <button className="login-back" type="button" disabled={busy} onClick={() => {
+          {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
+            {busy && <><Spinner />Verifying…</>}
+          </p>}
+          {stage !== 'password' && <button className="login-back motion-enter" type="button" disabled={busy} onClick={() => {
             setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
           }}>Back to sign in</button>}
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>

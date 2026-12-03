@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState } from 'react';
 import { protectedPost } from '../api';
+import { Spinner } from './LoadingStatus';
 
 const Context = createContext(null);
 
@@ -55,7 +56,7 @@ export default function StepUpProvider({ children }) {
             <span className="step-up-kicker">IDENTITY CHECK</span>
             <h2 id="step-up-title">{action.title}</h2>
             <p id="step-up-description">{action.description || 'Confirm this action with your current password and a fresh authenticator code.'}</p>
-            {error && <p className="error-message" role="alert">{error}</p>}
+            {error && <p className="error-message motion-enter" role="alert">{error}</p>}
             <label>Current password <input name="password" type="password" autoComplete="current-password" autoFocus required /></label>
             <label>Fresh authenticator code <input name="totp" autoComplete="one-time-code"
               inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
@@ -66,7 +67,9 @@ export default function StepUpProvider({ children }) {
             <div className="step-up-actions">
               <button className="btn btn-secondary" type="button" disabled={busy}
                 onClick={() => dialog.current.close()}>Cancel</button>
-              <button className="btn btn-primary" disabled={busy}>{busy ? 'Verifying…' : 'Confirm action'}</button>
+              <button className="btn btn-primary" disabled={busy}>
+                {busy ? <><Spinner />Verifying…</> : 'Confirm action'}
+              </button>
             </div>
           </form>
         )}
