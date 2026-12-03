@@ -1,4 +1,7 @@
-# Manual setup and verification
+# Private repository runner operations
+
+This reference documents the existing private-repository self-hosted runner setup. For K1taru’s public repositories, use [public-pull.md](public-pull.md) instead.
+
 
 ## GitHub settings
 

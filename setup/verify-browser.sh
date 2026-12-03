@@ -21,4 +21,4 @@ for _ in {1..40}; do
 done
 if ! curl -fsS "http://127.0.0.1:$PORT/ready" >/dev/null; then cat "$raspy_fixture/app.log"; exit 1; fi
 cd Frontend
-./node_modules/.bin/playwright test tests/security.spec.js --workers=1 --output="$raspy_fixture/playwright-results"
+OTP_TEST_ORIGIN="$PUBLIC_ORIGIN" ./node_modules/.bin/playwright test --workers=1 --output="$raspy_fixture/playwright-results"

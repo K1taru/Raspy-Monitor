@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('six code boxes auto-submit once, clear on failure, and accept pasted codes', async ({ page }) => {
   const codes = [];
+  let finishVerification;
+  const pendingVerification = new Promise(resolve => { finishVerification = resolve; });
   await page.route('**/auth/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/login') {
@@ -9,7 +11,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
     }
     if (path === '/auth/mfa') {
       codes.push(route.request().postDataJSON().totp);
-      await new Promise(resolve => setTimeout(resolve, 150));
+      if (codes.length === 1) await pendingVerification;
       return route.fulfill({ status: 400, json: { error: 'Invalid code. Try again.' } });
     }
     return route.fulfill({ status: 401, json: {} });
@@ -26,6 +28,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   await expect(page.getByRole('status')).toHaveText('Verifying…');
   expect(await page.getByRole('status').evaluate(element => getComputedStyle(element).animationName)).toBe('surface-enter');
   await page.keyboard.press('Enter');
+  finishVerification();
   await expect(page.getByRole('alert')).toHaveText('Invalid code. Try again.');
   expect(codes).toEqual(['012345']);
   for (const box of await boxes.all()) await expect(box).toHaveValue('');
@@ -78,7 +81,7 @@ test('enrollment waits for a complete password before verifying the code', async
 });
 
 
-test('editing, small screens, reduced motion, and expired challenges', async ({ page }) => {
+test('editing, small screens, reduced motion, and expired challenges', async ({ page }, testInfo) => {
   const codes = [];
   await page.route('**/auth/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -124,10 +127,10 @@ test('editing, small screens, reduced motion, and expired challenges', async ({ 
   expect(motion.samples[1]).toBeGreaterThan(0);
   expect(motion.samples[1]).toBeLessThan(1);
   expect(motion.samples[2]).toBe(1);
-  await page.screenshot({ path: '/tmp/raspy-otp-desktop.png' });
+  await page.screenshot({ path: testInfo.outputPath('otp-desktop.png') });
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: '/tmp/raspy-otp-mobile.png' });
+  await page.screenshot({ path: testInfo.outputPath('otp-mobile.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await boxes.first().evaluate(input => getComputedStyle(input).transitionProperty)).toBe('none');
   expect(await page.locator('.login-form').evaluate(form => getComputedStyle(form).animationName)).toBe('none');

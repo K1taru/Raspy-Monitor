@@ -1,4 +1,7 @@
-# Deployment design
+# Private repository runner design
+
+This reference documents the existing private-repository self-hosted runner path. For K1taru’s public repositories, use [public-pull.md](public-pull.md) instead.
+
 
 | Project | Hosted test/build | On the server | Rollback |
 |---|---|---|---|

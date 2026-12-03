@@ -51,7 +51,9 @@ GitHub Actions builds and tests an ARM64 release. On the Pi, a user timer select
 
 ## Tests and project files
 
-The release workflow builds the frontend, installs hash-locked Python dependencies, runs backend and hardware tests, exercises login and session behavior in an HTTPS browser, checks an encrypted backup restore, and audits dependencies. Its entry point is [`scripts/pi-ci.sh`](scripts/pi-ci.sh). Local execution needs the tools listed in the [setup guide](setup/SETUP.md), plus Redis, age, and Playwright Chromium for the full workflow.
+The release workflow runs Jest session tests, builds the frontend, installs hash-locked Python dependencies, runs backend and hardware tests, exercises OTP entry and session behavior in Chromium, checks an encrypted backup restore, and audits dependencies. Its entry point is [`scripts/pi-ci.sh`](scripts/pi-ci.sh). Local execution needs the tools listed in the [setup guide](setup/SETUP.md), plus Redis, age, and Playwright Chromium for the full workflow.
+
+From the repository root, run `npm ci --prefix Frontend` and `npm test --prefix Frontend` for the Jest suite. To run the browser suite, build with `npm run build --prefix Frontend`, install Chromium with `Frontend/node_modules/.bin/playwright install chromium`, then run `bash setup/verify-browser.sh`. The script starts a disposable Redis instance and HTTPS app and expects the backend requirements in `.venv`. Set `RASPY_TEST_PYTHON` to use another prepared interpreter.
 
 The main code is in [`Frontend/src`](Frontend/src), [`Backend/routes`](Backend/routes), and [`Backend/services`](Backend/services). Production settings are illustrated in [`.env.example`](.env.example). Keep actual secrets in the private environment file described in the [security guide](setup/SECURITY.md).
 

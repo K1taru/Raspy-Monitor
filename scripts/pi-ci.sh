@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 npm ci --prefix Frontend
+npm test --prefix Frontend -- --ci
 if [[ "${RASPY_INSTALL_TEST_BROWSER:-0}" == 1 ]]; then
     Frontend/node_modules/.bin/playwright install --with-deps chromium
 fi

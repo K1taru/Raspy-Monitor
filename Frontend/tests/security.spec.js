@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 
-test.use({ ignoreHTTPSErrors: true });
-
 test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', async ({ page, context }) => {
   test.setTimeout(90_000);
   const origin = process.env.PUBLIC_ORIGIN;
