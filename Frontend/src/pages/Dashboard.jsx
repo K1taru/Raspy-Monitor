@@ -1,5 +1,5 @@
 import { useStepUp } from '../components/StepUp';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -15,16 +15,24 @@ import {
   Activity,
   ChevronDown,
   GitBranch,
+  Video,
 } from 'lucide-react';
 import SystemChart from '../components/SystemChart';
 import ProcessList from '../components/ProcessList';
 import SystemControls from '../components/SystemControls';
 import CicdDashboard from '../components/CicdDashboard';
 import LoadingStatus from '../components/LoadingStatus';
+import CameraDialog from '../components/CameraDialog';
 import '../styles/Dashboard.css';
 
 function Dashboard({ user, onLogout, onSessionEnded }) {
   const stepUp = useStepUp();
+  const accountMenu = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const closeCamera = useCallback(() => {
+    setCameraOpen(false);
+    accountMenu.current?.querySelector('summary').focus();
+  }, []);
   const [metrics, setMetrics] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -140,11 +148,15 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
         </div>
 
         <div className="header-right">
-          <details className="account-menu">
+          <details className="account-menu" ref={accountMenu}>
             <summary aria-label="Account menu"><span className="user-info"><span className="user-name">{user.username}</span>
               {user.is_admin && <span className="admin-badge">ADMIN</span>}</span>
               <span className="account-menu-label">Account</span><ChevronDown className="motion-chevron" size={16} aria-hidden="true" /></summary>
             <div className="account-menu-panel">
+              {user.is_admin && <button type="button" aria-haspopup="dialog" onClick={() => {
+                accountMenu.current.open = false;
+                setCameraOpen(true);
+              }}><Video size={16} aria-hidden="true" /> View Server</button>}
               <span className="account-menu-heading">ACCOUNT SECURITY</span>
               <button type="button" onClick={() => stepUp({
                 title: 'Change password', url: '/auth/change-password', newPassword: true,
@@ -160,6 +172,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
           </details>
         </div>
       </header>
+      {user.is_admin && cameraOpen && <CameraDialog onClose={closeCamera} />}
 
       {/* Navigation */}
       <nav className="dashboard-nav" aria-label="Dashboard sections">

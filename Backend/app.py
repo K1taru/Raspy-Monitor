@@ -14,6 +14,7 @@ from core.extensions import jwt, limiter
 from core.security import install_http_security
 from database import init_db
 from routes.auth import auth_bp
+from routes.camera import camera_bp
 from routes.metrics import metrics_bp
 from routes.system import system_bp
 from routes.dist import frontend_bp
@@ -32,6 +33,7 @@ def create_app(overrides=None):
     limiter.init_app(app)
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(camera_bp)
     app.register_blueprint(metrics_bp)
     app.register_blueprint(system_bp)
     app.register_blueprint(cicd_bp)

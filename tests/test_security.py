@@ -3,6 +3,7 @@ import os
 import sqlite3
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -132,6 +133,30 @@ class AuthenticationTests(unittest.TestCase):
             for name, code in [('Website', 503), ('../Worker', 404)]:
                 self.assertEqual(self.request(f'/cicd/check?project={name}').status_code, code)
             command.assert_called_once_with('--no-block', 'start', 'worker-pull.service')
+
+    def test_camera_preview_authorization_and_cleanup(self):
+        path = '/camera/preview'
+        with patch('routes.camera.subprocess.Popen') as capture:
+            self.assertEqual(self.request(path, read=True).status_code, 401)
+            self.enroll('camera-viewer')
+            self.assertEqual(self.request(path, read=True).json['code'], 'admin_required')
+            capture.assert_not_called()
+
+        self.client = self.app.test_client()
+        self.enroll('camera-admin', admin=True)
+        command = (sys.executable, '-c',
+                   'import os, time; os.write(1, bytes.fromhex("ffd8ffd9")); time.sleep(10)')
+        with patch('routes.camera.COMMAND', command):
+            response = self.request(path, read=True)
+            try:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                self.assertEqual(next(iter(response.response)), b'/9j/2Q==\n')
+                self.assertEqual(self.request(path, read=True).status_code, 409)
+            finally:
+                response.close()
+            with self.request(path, read=True) as reopened:
+                self.assertEqual(reopened.status_code, 200)
 
     def test_migration_admin_step_up_and_replay(self):
         generator = self.enroll('legacy', admin=True, legacy=True)

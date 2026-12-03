@@ -59,7 +59,7 @@ def capabilities():
 @frontend_bp.route('/', defaults={'path': ''})
 @frontend_bp.route('/<path:path>')
 def serve_frontend(path):
-    if path.split('/')[0] in {'auth', 'metrics', 'system', 'processes', 'cicd'}:
+    if path.split('/')[0] in {'auth', 'metrics', 'system', 'processes', 'cicd', 'camera'}:
         abort(404)
     target = os.path.join(_FRONTEND_DIR, path)
     if path and os.path.isfile(target):
