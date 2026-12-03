@@ -14,13 +14,13 @@ import {
   Clock,
   Activity,
   ChevronDown,
-  ChevronUp,
   GitBranch,
 } from 'lucide-react';
 import SystemChart from '../components/SystemChart';
 import ProcessList from '../components/ProcessList';
 import SystemControls from '../components/SystemControls';
 import CicdDashboard from '../components/CicdDashboard';
+import LoadingStatus from '../components/LoadingStatus';
 import '../styles/Dashboard.css';
 
 function Dashboard({ user, onLogout, onSessionEnded }) {
@@ -123,10 +123,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
 
   if (loading || !metrics) {
     return (
-      <div className="loading-screen">
-        <div className="loading-spinner"></div>
-        <p>Initializing System Monitor...</p>
-      </div>
+      <main className="loading-screen"><LoadingStatus>Initializing System Monitor…</LoadingStatus></main>
     );
   }
 
@@ -146,7 +143,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
           <details className="account-menu">
             <summary aria-label="Account menu"><span className="user-info"><span className="user-name">{user.username}</span>
               {user.is_admin && <span className="admin-badge">ADMIN</span>}</span>
-              <span className="account-menu-label">Account</span><ChevronDown size={16} aria-hidden="true" /></summary>
+              <span className="account-menu-label">Account</span><ChevronDown className="motion-chevron" size={16} aria-hidden="true" /></summary>
             <div className="account-menu-panel">
               <span className="account-menu-heading">ACCOUNT SECURITY</span>
               <button type="button" onClick={() => stepUp({
@@ -211,7 +208,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       {/* Main Content */}
       <main className="dashboard-content">
         {activeTab === 'overview' && (
-          <div className="overview-grid">
+          <div className="overview-grid motion-enter">
             {/* System Info */}
             <div className="card system-info">
               <h3>System Information</h3>
@@ -253,182 +250,167 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
 
             {/* CPU Section */}
             <div className="card metric-section">
-              <div
-                className="section-header"
-                onClick={() => toggleSection('cpu')}
-              >
-                <h3>
-                  <Cpu size={20} />
-                  CPU Performance
-                </h3>
-                {expandedSections.cpu ? <ChevronUp /> : <ChevronDown />}
-              </div>
-
-              {expandedSections.cpu && (
-                <div className="section-content">
-                  <div className="metric-grid">
-                    <div className="metric-card">
-                      <Thermometer size={24} className={`icon-${getTempStatus(metrics.cpu.temperature)}`} />
-                      <div className="metric-value">
-                        {metrics.cpu.temperature}
-                        <span className="metric-unit">°C</span>
-                      </div>
-                      <div className="metric-label">Temperature</div>
+              <h3 className="section-heading">
+                <button type="button" className="section-header"
+                  aria-expanded={expandedSections.cpu} aria-controls="cpu-metrics"
+                  onClick={() => toggleSection('cpu')}>
+                  <span className="section-title"><Cpu size={20} aria-hidden="true" /> CPU Performance</span>
+                  <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
+                </button>
+              </h3>
+              <div id="cpu-metrics" className="motion-reveal" hidden={!expandedSections.cpu}>
+                <div className="metric-grid">
+                  <div className="metric-card">
+                    <Thermometer size={24} className={`icon-${getTempStatus(metrics.cpu.temperature)}`} />
+                    <div className="metric-value">
+                      {metrics.cpu.temperature}
+                      <span className="metric-unit">°C</span>
                     </div>
-
-                    <div className="metric-card">
-                      <Gauge size={24} />
-                      <div className="metric-value">
-                        {metrics.cpu.frequency}
-                        <span className="metric-unit">MHz</span>
-                      </div>
-                      <div className="metric-label">Frequency</div>
-                    </div>
-
-                    <div className="metric-card">
-                      <Activity size={24} className={`icon-${getStatusColor(metrics.cpu.percent)}`} />
-                      <div className="metric-value">
-                        {metrics.cpu.percent}
-                        <span className="metric-unit">%</span>
-                      </div>
-                      <div className="metric-label">Usage</div>
-                    </div>
+                    <div className="metric-label">Temperature</div>
                   </div>
 
-                  <div className="cores-grid">
-                    {metrics.cpu.per_core.map((usage, index) => (
-                      <div key={`core-${index}`} className="core-item">
-                        <div className="core-label">Core {index}</div>
-                        <div className="progress-bar">
-                          <div
-                            className="progress-fill"
-                            style={{ width: `${usage}%` }}
-                          ></div>
-                        </div>
-                        <div className="core-value">{usage}%</div>
-                      </div>
-                    ))}
+                  <div className="metric-card">
+                    <Gauge size={24} />
+                    <div className="metric-value">
+                      {metrics.cpu.frequency}
+                      <span className="metric-unit">MHz</span>
+                    </div>
+                    <div className="metric-label">Frequency</div>
+                  </div>
+
+                  <div className="metric-card">
+                    <Activity size={24} className={`icon-${getStatusColor(metrics.cpu.percent)}`} />
+                    <div className="metric-value">
+                      {metrics.cpu.percent}
+                      <span className="metric-unit">%</span>
+                    </div>
+                    <div className="metric-label">Usage</div>
                   </div>
                 </div>
-              )}
+
+                <div className="cores-grid">
+                  {metrics.cpu.per_core.map((usage, index) => (
+                    <div key={`core-${index}`} className="core-item">
+                      <div className="core-label">Core {index}</div>
+                      <div className="progress-bar">
+                        <div
+                          className="progress-fill motion-meter"
+                          style={{ '--meter-value': usage / 100 }}
+                        ></div>
+                      </div>
+                      <div className="core-value">{usage}%</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* Memory Section */}
             <div className="card metric-section">
-              <div
-                className="section-header"
-                onClick={() => toggleSection('memory')}
-              >
-                <h3>
-                  <MemoryStick size={20} />
-                  Memory
-                </h3>
-                {expandedSections.memory ? <ChevronUp /> : <ChevronDown />}
-              </div>
-
-              {expandedSections.memory && (
-                <div className="section-content">
-                  <div className="metric-grid">
-                    <div className="metric-card">
-                      <MemoryStick size={24} className={`icon-${getStatusColor(metrics.memory.percent)}`} />
-                      <div className="metric-value">
-                        {metrics.memory.percent}
-                        <span className="metric-unit">%</span>
-                      </div>
-                      <div className="metric-label">Used</div>
+              <h3 className="section-heading">
+                <button type="button" className="section-header"
+                  aria-expanded={expandedSections.memory} aria-controls="memory-metrics"
+                  onClick={() => toggleSection('memory')}>
+                  <span className="section-title"><MemoryStick size={20} aria-hidden="true" /> Memory</span>
+                  <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
+                </button>
+              </h3>
+              <div id="memory-metrics" className="motion-reveal" hidden={!expandedSections.memory}>
+                <div className="metric-grid">
+                  <div className="metric-card">
+                    <MemoryStick size={24} className={`icon-${getStatusColor(metrics.memory.percent)}`} />
+                    <div className="metric-value">
+                      {metrics.memory.percent}
+                      <span className="metric-unit">%</span>
                     </div>
-
-                    <div className="metric-card">
-                      <div className="metric-value">
-                        {formatBytes(metrics.memory.used)}
-                        <span className="metric-unit">GB</span>
-                      </div>
-                      <div className="metric-label">Used Memory</div>
-                    </div>
-
-                    <div className="metric-card">
-                      <div className="metric-value">
-                        {formatBytes(metrics.memory.total)}
-                        <span className="metric-unit">GB</span>
-                      </div>
-                      <div className="metric-label">Total Memory</div>
-                    </div>
+                    <div className="metric-label">Used</div>
                   </div>
 
-                  <div className="progress-bar-large">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${metrics.memory.percent}%` }}
-                    ></div>
+                  <div className="metric-card">
+                    <div className="metric-value">
+                      {formatBytes(metrics.memory.used)}
+                      <span className="metric-unit">GB</span>
+                    </div>
+                    <div className="metric-label">Used Memory</div>
                   </div>
-                  <div className="progress-info">
-                    <span>{formatBytes(metrics.memory.used)} GB used</span>
-                    <span>{formatBytes(metrics.memory.available)} GB available</span>
+
+                  <div className="metric-card">
+                    <div className="metric-value">
+                      {formatBytes(metrics.memory.total)}
+                      <span className="metric-unit">GB</span>
+                    </div>
+                    <div className="metric-label">Total Memory</div>
                   </div>
                 </div>
-              )}
+
+                <div className="progress-bar-large">
+                  <div
+                    className="progress-fill motion-meter"
+                    style={{ '--meter-value': metrics.memory.percent / 100 }}
+                  ></div>
+                </div>
+                <div className="progress-info">
+                  <span>{formatBytes(metrics.memory.used)} GB used</span>
+                  <span>{formatBytes(metrics.memory.available)} GB available</span>
+                </div>
+              </div>
             </div>
 
             {/* Disk Section */}
             <div className="card metric-section">
-              <div
-                className="section-header"
-                onClick={() => toggleSection('disk')}
-              >
-                <h3>
-                  <HardDrive size={20} />
-                  Disk Storage
-                </h3>
-                {expandedSections.disk ? <ChevronUp /> : <ChevronDown />}
-              </div>
-
-              {expandedSections.disk && (
-                <div className="section-content">
-                  <div className="metric-grid">
-                    <div className="metric-card">
-                      <HardDrive size={24} className={`icon-${getStatusColor(metrics.disk.percent)}`} />
-                      <div className="metric-value">
-                        {metrics.disk.percent}
-                        <span className="metric-unit">%</span>
-                      </div>
-                      <div className="metric-label">Used</div>
+              <h3 className="section-heading">
+                <button type="button" className="section-header"
+                  aria-expanded={expandedSections.disk} aria-controls="disk-metrics"
+                  onClick={() => toggleSection('disk')}>
+                  <span className="section-title"><HardDrive size={20} aria-hidden="true" /> Disk Storage</span>
+                  <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
+                </button>
+              </h3>
+              <div id="disk-metrics" className="motion-reveal" hidden={!expandedSections.disk}>
+                <div className="metric-grid">
+                  <div className="metric-card">
+                    <HardDrive size={24} className={`icon-${getStatusColor(metrics.disk.percent)}`} />
+                    <div className="metric-value">
+                      {metrics.disk.percent}
+                      <span className="metric-unit">%</span>
                     </div>
-
-                    <div className="metric-card">
-                      <div className="metric-value">
-                        {formatBytes(metrics.disk.used)}
-                        <span className="metric-unit">GB</span>
-                      </div>
-                      <div className="metric-label">Used Space</div>
-                    </div>
-
-                    <div className="metric-card">
-                      <div className="metric-value">
-                        {formatBytes(metrics.disk.total)}
-                        <span className="metric-unit">GB</span>
-                      </div>
-                      <div className="metric-label">Total Space</div>
-                    </div>
+                    <div className="metric-label">Used</div>
                   </div>
 
-                  <div className="progress-bar-large">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${metrics.disk.percent}%` }}
-                    ></div>
+                  <div className="metric-card">
+                    <div className="metric-value">
+                      {formatBytes(metrics.disk.used)}
+                      <span className="metric-unit">GB</span>
+                    </div>
+                    <div className="metric-label">Used Space</div>
                   </div>
-                  <div className="progress-info">
-                    <span>{formatBytes(metrics.disk.used)} GB used</span>
-                    <span>{formatBytes(metrics.disk.free)} GB free</span>
+
+                  <div className="metric-card">
+                    <div className="metric-value">
+                      {formatBytes(metrics.disk.total)}
+                      <span className="metric-unit">GB</span>
+                    </div>
+                    <div className="metric-label">Total Space</div>
                   </div>
                 </div>
-              )}
+
+                <div className="progress-bar-large">
+                  <div
+                    className="progress-fill motion-meter"
+                    style={{ '--meter-value': metrics.disk.percent / 100 }}
+                  ></div>
+                </div>
+                <div className="progress-info">
+                  <span>{formatBytes(metrics.disk.used)} GB used</span>
+                  <span>{formatBytes(metrics.disk.free)} GB free</span>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {activeTab === 'charts' && (
-          <div className="charts-view">
+          <div className="charts-view motion-enter">
             <SystemChart history={history} onTimeRangeChange={fetchHistory} />
           </div>
         )}

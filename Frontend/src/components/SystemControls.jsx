@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Settings, Cpu, Fan, Power, AlertCircle, Check, Wind, Zap } from 'lucide-react';
 import FanCurve from './FanCurve';
 import { useStepUp } from './StepUp';
+import LoadingStatus from './LoadingStatus';
 import '../styles/SystemControls.css';
 
 function SystemControls() {
@@ -107,16 +108,15 @@ function SystemControls() {
   if (loading) {
     return (
       <div className="card">
-        <div className="loading-spinner"></div>
-        <p className="text-center">Loading system controls...</p>
+        <LoadingStatus panel>Loading system controls…</LoadingStatus>
       </div>
     );
   }
 
   return (
-    <div className="system-controls-container">
+    <div className="system-controls-container motion-enter">
       {message && (
-        <div className={`message-banner ${message.type}`}>
+        <div className={`message-banner motion-enter ${message.type}`}>
           {message.type === 'success' ? <Check size={20} /> : <AlertCircle size={20} />}
           <span>{message.text}</span>
         </div>

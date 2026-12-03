@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Trash2, Save, AlertCircle, Check } from 'lucide-react';
 import { useStepUp } from './StepUp';
+import LoadingStatus from './LoadingStatus';
 import '../styles/FanCurve.css';
 
 function FanCurve() {
@@ -63,12 +64,12 @@ function FanCurve() {
     setTimeout(() => setMessage(null), 4000);
   };
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus panel>Loading fan curve…</LoadingStatus>;
 
   return (
-    <div className="fan-curve-container">
+    <div className="fan-curve-container motion-enter">
       {message && (
-        <div className={`curve-message ${message.type}`}>
+        <div className={`curve-message motion-enter ${message.type}`}>
           {message.type === 'success' ? <Check size={16} /> : <AlertCircle size={16} />}
           <span>{message.text}</span>
         </div>
@@ -109,8 +110,8 @@ function FanCurve() {
             <div className="curve-col-bar">
               <div className="bar-track">
                 <div
-                  className="bar-fill"
-                  style={{ width: `${point.speed}%` }}
+                  className="bar-fill motion-meter"
+                  style={{ '--meter-value': point.speed / 100 }}
                 />
               </div>
             </div>

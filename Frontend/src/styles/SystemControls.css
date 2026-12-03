@@ -4,7 +4,6 @@
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  animation: fadeIn 0.6s ease-out;
 }
 
 .message-banner {
@@ -15,18 +14,6 @@
   border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  animation: slideDown 0.3s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .message-banner.success {
@@ -105,7 +92,7 @@
   border-radius: 8px;
   padding: 1rem;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: border-color var(--motion-interaction), background-color var(--motion-interaction), box-shadow var(--motion-interaction);
   text-align: left;
   position: relative;
   overflow: hidden;
@@ -120,12 +107,11 @@
   height: 100%;
   background: var(--accent-primary);
   transform: scaleY(0);
-  transition: transform 0.3s ease;
+  transition: transform var(--motion-state);
 }
 
-.governor-card:hover {
+.governor-card:enabled:hover {
   border-color: var(--border-bright);
-  transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
@@ -286,7 +272,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   flex: 1;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color var(--motion-interaction);
 }
 
 .fan-stat:hover {
@@ -309,7 +295,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  transition: color 0.4s ease;
+  transition: color var(--motion-interaction);
 }
 
 .fan-controls {
@@ -343,13 +329,13 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   cursor: pointer;
-  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color var(--motion-interaction), border-color var(--motion-interaction),
+    color var(--motion-interaction), box-shadow var(--motion-interaction);
 }
 
 .mode-btn:hover {
   border-color: var(--border-bright);
   color: var(--text-primary);
-  transform: translateY(-1px);
 }
 
 .mode-btn.active.auto {
@@ -376,12 +362,6 @@
   color: var(--accent-danger);
   background: rgba(255, 51, 102, 0.1);
   box-shadow: 0 0 16px rgba(255, 51, 102, 0.25);
-  animation: turboPulse 1.5s ease-in-out infinite;
-}
-
-@keyframes turboPulse {
-  0%, 100% { box-shadow: 0 0 16px rgba(255, 51, 102, 0.25); }
-  50% { box-shadow: 0 0 28px rgba(255, 51, 102, 0.45), 0 0 50px rgba(255, 51, 102, 0.15); }
 }
 
 .text-danger {
@@ -396,7 +376,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--motion-state);
 }
 
 .fan-slider-group.disabled {
@@ -436,7 +416,7 @@
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   cursor: pointer;
   box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-interaction);
 }
 
 .fan-slider::-webkit-slider-thumb:hover {

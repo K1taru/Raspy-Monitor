@@ -77,7 +77,6 @@
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-menu summary:hover, .account-menu[open] summary { border-color: var(--accent-primary); background: var(--bg-tertiary); }
 .account-menu summary:focus-visible, .account-menu-panel button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.account-menu[open] summary > svg { transform: rotate(180deg); }
 .account-menu-label { color: var(--text-secondary); font-size: .8rem; }
 .account-menu-panel { position: absolute; z-index: 120; top: calc(100% + .5rem); right: 0; display: grid; gap: .25rem; width: min(18rem, calc(100vw - 2rem)); padding: .6rem; border: 1px solid var(--border-bright); border-radius: 10px; background: var(--bg-card); box-shadow: var(--shadow-card); }
 .account-menu-heading { padding: .5rem .65rem; color: var(--text-secondary); font: 600 .7rem var(--font-mono); letter-spacing: .1em; }
@@ -112,7 +111,7 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease;
+  transition: color var(--motion-interaction), background-color var(--motion-interaction);
   position: relative;
 }
 
@@ -125,7 +124,7 @@
   height: 2px;
   background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
   transform: scaleX(0);
-  transition: transform 0.3s ease;
+  transition: transform var(--motion-state);
 }
 
 .nav-item:hover {
@@ -147,12 +146,15 @@
   overflow-y: auto;
 }
 
-.dashboard-content > * { animation: surface-enter 200ms cubic-bezier(.215, .61, .355, 1); }
 .nav-item:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -4px; }
-.account-menu summary { transition: border-color 150ms ease, background-color 150ms ease; }
-.account-menu summary > svg { transition: transform 180ms ease-in-out; }
-.account-menu[open] .account-menu-panel { animation: surface-enter 180ms cubic-bezier(.215, .61, .355, 1); }
-.account-menu-panel button { transition: background-color 150ms ease; }
+.account-menu summary { transition: border-color var(--motion-interaction), background-color var(--motion-interaction); }
+@media (prefers-reduced-motion: no-preference) {
+  .account-menu[open] .account-menu-panel {
+    --motion-offset: -4px;
+    animation: surface-enter var(--motion-enter-duration) var(--motion-enter-ease);
+  }
+}
+.account-menu-panel button { transition: background-color var(--motion-interaction); }
 
 .overview-grid {
   display: grid;
@@ -179,7 +181,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 6px;
-  transition: all 0.3s ease;
+  transition: border-color var(--motion-interaction), box-shadow var(--motion-interaction);
 }
 
 .info-item:hover {
@@ -211,41 +213,36 @@
   overflow: hidden;
 }
 
+.section-heading { margin: 0 0 .5rem; }
+
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
+  min-height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
   cursor: pointer;
-  user-select: none;
-  margin-bottom: 0.5rem;
+  transition: color var(--motion-interaction);
 }
 
-.section-header h3 {
+.section-header:hover { color: var(--text-primary); }
+.section-header:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+
+.section-title {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin: 0;
 }
 
-.section-header svg:last-child {
-  color: var(--text-muted);
-  transition: transform 0.3s ease;
-}
-
-.section-content {
-  animation: slideDown 0.3s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+.section-header .motion-chevron { color: var(--text-secondary); flex: none; }
 
 .metric-grid {
   display: grid;
@@ -260,12 +257,11 @@
   border-radius: 6px;
   padding: 0.75rem;
   text-align: center;
-  transition: all 0.3s ease;
+  transition: border-color var(--motion-interaction), box-shadow var(--motion-interaction);
 }
 
 .metric-card:hover {
   border-color: var(--border-bright);
-  transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
@@ -280,7 +276,6 @@
 
 .metric-card .icon-danger {
   color: var(--accent-danger);
-  animation: pulse 2s infinite;
 }
 
 .cores-grid {

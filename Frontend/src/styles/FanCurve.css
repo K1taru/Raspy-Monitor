@@ -15,7 +15,6 @@
   border-radius: 6px;
   font-family: var(--font-mono);
   font-size: 0.8rem;
-  animation: slideDown 0.3s ease-out;
 }
 
 .curve-message.success {
@@ -63,7 +62,7 @@
   align-items: center;
   padding: 0.4rem 0.5rem;
   border-radius: 6px;
-  transition: background 0.2s ease;
+  transition: background-color var(--motion-interaction);
 }
 
 .curve-row:hover {
@@ -89,7 +88,6 @@
   background: var(--bg-tertiary);
   outline: none;
   cursor: pointer;
-  transition: background 0.2s ease;
 }
 
 .temp-slider::-webkit-slider-thumb,
@@ -100,7 +98,7 @@
   border-radius: 50%;
   cursor: grab;
   border: none;
-  transition: box-shadow 0.2s ease, transform 0.15s ease;
+  transition: box-shadow var(--motion-interaction), transform var(--motion-interaction);
 }
 
 .temp-slider::-webkit-slider-thumb {
@@ -183,7 +181,6 @@
   height: 100%;
   background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
   border-radius: 3px;
-  transition: width 0.2s ease;
 }
 
 /* ── Remove button ───────────────────────────────────────────────────────── */
@@ -204,10 +201,11 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: opacity var(--motion-interaction), color var(--motion-interaction), border-color var(--motion-interaction), background-color var(--motion-interaction);
 }
 
-.curve-row:hover .remove-btn {
+.curve-row:hover .remove-btn,
+.remove-btn:focus-visible {
   opacity: 1;
 }
 

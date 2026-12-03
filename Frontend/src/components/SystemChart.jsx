@@ -119,6 +119,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                 label={{ value: 'Usage (%)', angle: 90, position: 'insideRight' }}
               />
               <Tooltip 
+                isAnimationActive={false}
                 contentStyle={{
                   backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--border)',
@@ -145,6 +146,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
               )}
               
@@ -158,6 +160,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
               )}
               
@@ -171,6 +174,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
               )}
               
@@ -184,6 +188,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                   strokeWidth={2}
                   dot={false}
                   activeDot={{ r: 4 }}
+                  isAnimationActive={false}
                 />
               )}
             </LineChart>

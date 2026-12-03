@@ -1,0 +1,95 @@
+:root {
+  --motion-interaction: 140ms ease;
+  --motion-state: 180ms ease-in-out;
+  --motion-value: 240ms ease-in-out;
+  --motion-enter-duration: 180ms;
+  --motion-page-duration: 240ms;
+  --motion-enter-ease: cubic-bezier(.215, .61, .355, 1);
+}
+
+.motion-meter {
+  transform: scaleX(var(--meter-value));
+  transform-origin: left center;
+  transition: transform var(--motion-value);
+}
+
+.motion-chevron {
+  transition: transform var(--motion-state);
+}
+
+[aria-expanded="true"] > .motion-chevron,
+details[open] > summary > .motion-chevron {
+  transform: rotate(180deg);
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  aspect-ratio: 1;
+  border: .13em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+
+.loading-status {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: var(--text-secondary);
+}
+
+.loading-status .spinner { color: var(--accent-primary); }
+.loading-status--panel { justify-content: center; min-height: 4rem; }
+
+.loading-screen {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 1rem;
+}
+
+.loading-screen .loading-status { flex-direction: column; gap: 1rem; }
+.loading-screen .spinner { font-size: 2rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-enter,
+  .motion-reveal,
+  .motion-enter-page {
+    animation: surface-enter var(--motion-enter-duration) var(--motion-enter-ease);
+  }
+
+  .motion-reveal { --motion-offset: -4px; }
+  .motion-enter-page { animation-duration: var(--motion-page-duration); }
+
+  .step-up-dialog[open],
+  .step-up-dialog[open]::backdrop {
+    animation: surface-enter var(--motion-page-duration) var(--motion-enter-ease);
+  }
+
+  .step-up-dialog[open]::backdrop { animation-name: backdrop-enter; }
+
+  .spinner { animation: spinner-turn 800ms linear infinite; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-interaction: 0s ease;
+    --motion-state: 0s ease;
+    --motion-value: 0s ease;
+  }
+}
+
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(var(--motion-offset, 8px)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spinner-turn {
+  to { transform: rotate(1turn); }
+}

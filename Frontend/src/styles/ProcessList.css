@@ -1,7 +1,3 @@
-.process-list-container {
-  animation: fadeIn 0.6s ease-out;
-}
-
 .process-header {
   display: flex;
   justify-content: space-between;
@@ -24,6 +20,14 @@
   align-items: center;
 }
 
+.process-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-inline-size: 10rem;
+}
+
 .search-box {
   display: flex;
   align-items: center;
@@ -32,7 +36,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.5rem 1rem;
-  transition: all 0.3s ease;
+  transition: border-color var(--motion-interaction), box-shadow var(--motion-interaction);
 }
 
 .search-box:focus-within {
@@ -74,7 +78,7 @@
   font-family: var(--font-mono);
   font-size: 0.85rem;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: border-color var(--motion-interaction), background-color var(--motion-interaction), color var(--motion-interaction), box-shadow var(--motion-interaction);
 }
 
 .sort-btn:hover {
@@ -119,7 +123,7 @@
 
 .process-table tbody tr {
   border-bottom: 1px solid var(--border);
-  transition: all 0.2s ease;
+  transition: background-color var(--motion-interaction);
 }
 
 .process-table tbody tr:hover {
@@ -158,10 +162,14 @@
   font-weight: 600;
 }
 
+.metric-bar-track {
+  flex: 1;
+  min-width: 0;
+}
+
 .metric-bar {
   height: 6px;
   border-radius: 3px;
-  transition: width 0.3s ease;
   position: relative;
   box-shadow: 0 0 8px currentColor;
 }
@@ -242,4 +250,6 @@
     align-items: flex-start;
     gap: 0.25rem;
   }
+
+  .metric-bar-track { width: 100%; }
 }

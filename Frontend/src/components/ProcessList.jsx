@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { Activity, Search, RefreshCw } from 'lucide-react';
+import LoadingStatus, { Spinner } from './LoadingStatus';
 import '../styles/ProcessList.css';
 
 function ProcessList() {
   const [processes, setProcesses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('cpu');
 
@@ -25,6 +27,15 @@ function ProcessList() {
     return () => clearInterval(interval);
   }, [fetchProcesses]);
 
+  async function refreshProcesses() {
+    setRefreshing(true);
+    try {
+      await fetchProcesses();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   const filteredProcesses = processes
     .filter(proc => 
       proc.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -39,14 +50,13 @@ function ProcessList() {
   if (loading) {
     return (
       <div className="card">
-        <div className="loading-spinner"></div>
-        <p className="text-center">Loading processes...</p>
+        <LoadingStatus panel>Loading processes…</LoadingStatus>
       </div>
     );
   }
 
   return (
-    <div className="card process-list-container">
+    <div className="card process-list-container motion-enter">
       <div className="process-header">
         <h2>
           <Activity size={24} />
@@ -64,9 +74,9 @@ function ProcessList() {
             />
           </div>
 
-          <button className="btn btn-secondary" onClick={fetchProcesses}>
-            <RefreshCw size={16} />
-            Refresh
+          <button className="btn btn-secondary" onClick={refreshProcesses} disabled={refreshing}>
+            {refreshing ? <Spinner /> : <RefreshCw size={16} aria-hidden="true" />}
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>
@@ -111,19 +121,17 @@ function ProcessList() {
                 <td className="name-cell">{proc.name}</td>
                 <td className="metric-cell">
                   <div className="metric-bar-container">
-                    <div 
-                      className="metric-bar cpu-bar"
-                      style={{ width: `${Math.min(proc.cpu, 100)}%` }}
-                    ></div>
+                    <div className="metric-bar-track">
+                      <div className="metric-bar cpu-bar motion-meter" style={{ '--meter-value': Math.min(proc.cpu, 100) / 100 }} />
+                    </div>
                     <span>{proc.cpu}%</span>
                   </div>
                 </td>
                 <td className="metric-cell">
                   <div className="metric-bar-container">
-                    <div 
-                      className="metric-bar memory-bar"
-                      style={{ width: `${Math.min(proc.memory, 100)}%` }}
-                    ></div>
+                    <div className="metric-bar-track">
+                      <div className="metric-bar memory-bar motion-meter" style={{ '--meter-value': Math.min(proc.memory, 100) / 100 }} />
+                    </div>
                     <span>{proc.memory}%</span>
                   </div>
                 </td>
@@ -140,7 +148,7 @@ function ProcessList() {
       </div>
 
       {filteredProcesses.length === 0 && (
-        <div className="no-results">
+        <div className="no-results motion-enter">
           <p>No processes found matching "{searchTerm}"</p>
         </div>
       )}

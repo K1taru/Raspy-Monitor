@@ -5,6 +5,7 @@ import { logout } from './api';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import StepUpProvider from './components/StepUp';
+import LoadingStatus from './components/LoadingStatus';
 import './styles/App.css';
 
 export default function App() {
@@ -39,11 +40,11 @@ export default function App() {
     }
   };
 
-  if (loading) return <main className="loading-screen"><p>Loading…</p></main>;
+  if (loading) return <main className="loading-screen"><LoadingStatus>Loading…</LoadingStatus></main>;
 
   return (
     <BrowserRouter>
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="motion-enter" role="alert">{error}</p>}
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={(next) => {
           setError('');

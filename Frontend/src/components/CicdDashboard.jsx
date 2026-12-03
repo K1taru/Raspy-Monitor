@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { ArrowUpRight, GitBranch, Play, Server } from 'lucide-react';
 import { protectedPost } from '../api';
+import { Spinner } from './LoadingStatus';
 import '../styles/CicdDashboard.css';
 
 const DEFAULT_PROJECT = 'Raspy-Monitor';
@@ -141,7 +142,7 @@ export default function CicdDashboard({ isAdmin }) {
   const pi = snapshot?.pi;
 
   return (
-    <section className="cicd-dashboard" aria-labelledby="cicd-title">
+    <section className="cicd-dashboard motion-enter" aria-labelledby="cicd-title">
       <header className="cicd-header">
         <div>
           <h2 id="cicd-title">CI/CD</h2>
@@ -160,14 +161,14 @@ export default function CicdDashboard({ isAdmin }) {
           <button className="btn btn-secondary cicd-check" type="button"
             disabled={checking || connectionError || !pi.pull?.available || ['active', 'activating'].includes(pi.pull.state)}
             onClick={checkForRelease}>
-            <Play size={16} aria-hidden="true" /> Check for release
+            {checking ? <><Spinner /> Checking for release…</> : <><Play size={16} aria-hidden="true" /> Check for release</>}
           </button>
         )}
       </header>
       <div role="status">
-        {connectionError ? <p className="cicd-notice">Pi status request failed. {snapshot ? 'Showing the last snapshot. ' : ''}Retrying…</p>
-          : message && <p className="cicd-notice">{message}</p>}
-        {!snapshot && !connectionError && <p className="cicd-muted">Loading pipeline status…</p>}
+        {connectionError ? <p className="cicd-notice motion-enter">Pi status request failed. {snapshot ? 'Showing the last snapshot. ' : ''}Retrying…</p>
+          : message && <p className="cicd-notice motion-enter">{message}</p>}
+        {!snapshot && !connectionError && <p className="loading-status"><Spinner />Loading pipeline status…</p>}
       </div>
 
       <div className="cicd-grid" key={project}>
