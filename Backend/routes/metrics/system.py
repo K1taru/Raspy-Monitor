@@ -3,7 +3,7 @@ System metrics routes — /metrics/current, /metrics/history
 """
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from database import db_connection
 from services.metrics import get_system_metrics
@@ -21,14 +21,16 @@ def get_current_metrics():
 @jwt_required()
 def get_metrics_history():
     hours = max(1, min(request.args.get('hours', default=1, type=int), 24))
-    cutoff = (datetime.utcnow() - timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime('%Y-%m-%d %H:%M:%S')
 
     with db_connection() as conn:
+        # SQLite stores CURRENT_TIMESTAMP in UTC without a timezone suffix.
         rows = conn.execute(
-            '''SELECT timestamp, cpu_temp, cpu_freq, cpu_percent, ram_percent, disk_percent
+            '''SELECT strftime('%Y-%m-%dT%H:%M:%SZ', timestamp) AS timestamp,
+                      cpu_temp, cpu_freq, cpu_percent, ram_percent, disk_percent
                FROM metrics_history
                WHERE timestamp >= ?
-               ORDER BY timestamp ASC''',
+               ORDER BY metrics_history.timestamp ASC''',
             (cutoff,),
         ).fetchall()
 

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 
+test.use({ timezoneId: 'Asia/Manila' });
+
 test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', async ({ page, context }) => {
   test.setTimeout(90_000);
   const origin = process.env.PUBLIC_ORIGIN;
@@ -27,6 +29,8 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
     '-c', 'import sys,pyotp; print(pyotp.TOTP(sys.argv[1]).now())', seed,
   ], { encoding: 'utf8' }).trim();
   const initialCode = code();
+  const historyResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/metrics/history' && response.ok());
   await page.getByLabel('Authenticator code, digit 1').fill(initialCode);
   await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'CI/CD', exact: true }).click();
@@ -34,6 +38,16 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await expect(page.getByRole('link', { name: 'Open GitHub Actions' })).toBeVisible();
   await page.getByRole('button', { name: /charts/i }).click();
   await expect(page.locator('.recharts-wrapper').first()).toBeVisible();
+  const [sample] = await (await historyResponse).json();
+  const { age, label } = await page.evaluate(timestamp => {
+    const sampledAt = new Date(timestamp);
+    return {
+      age: Date.now() - sampledAt.getTime(),
+      label: sampledAt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    };
+  }, sample.timestamp);
+  expect(Math.abs(age)).toBeLessThan(5 * 60_000);
+  await expect(page.locator('.recharts-xAxis').getByText(label, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /control/i }).click();
   await page.getByRole('button', { name: /reboot/i }).click();
   await page.getByLabel('Current password').fill('Browser fixture sample passphrase');

@@ -4,7 +4,7 @@ System metrics collection — helpers + background collector thread.
 import time
 import threading
 import psutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from database import db_connection
 from utils.logger import app_log, ops_log
@@ -55,7 +55,7 @@ def get_system_metrics():
     disk   = psutil.disk_usage('/')
 
     return {
-        'timestamp': datetime.now().isoformat(),
+        'timestamp': datetime.now(timezone.utc).isoformat(),
         'cpu': {
             'temperature': get_cpu_temperature(),
             'frequency':   get_cpu_frequency(),
