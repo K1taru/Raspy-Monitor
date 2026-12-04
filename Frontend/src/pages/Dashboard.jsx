@@ -28,9 +28,9 @@ import '../styles/Dashboard.css';
 function Dashboard({ user, onLogout, onSessionEnded }) {
   const stepUp = useStepUp();
   const accountMenu = useRef(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraToken, setCameraToken] = useState(null);
   const closeCamera = useCallback(() => {
-    setCameraOpen(false);
+    setCameraToken(null);
     accountMenu.current?.querySelector('summary').focus();
   }, []);
   const [metrics, setMetrics] = useState(null);
@@ -155,7 +155,12 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <div className="account-menu-panel">
               {user.is_admin && <button type="button" aria-haspopup="dialog" onClick={() => {
                 accountMenu.current.open = false;
-                setCameraOpen(true);
+                accountMenu.current.querySelector('summary').focus();
+                stepUp({
+                  title: 'View Server', url: '/camera/authorize',
+                  description: 'Enter your current password to view the server camera.',
+                  onSuccess: ({ token }) => setCameraToken(token),
+                });
               }}><Video size={16} aria-hidden="true" /> View Server</button>}
               <span className="account-menu-heading">ACCOUNT SECURITY</span>
               <button type="button" onClick={() => stepUp({
@@ -172,7 +177,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
           </details>
         </div>
       </header>
-      {user.is_admin && cameraOpen && <CameraDialog onClose={closeCamera} />}
+      {user.is_admin && cameraToken && <CameraDialog token={cameraToken} onClose={closeCamera} />}
 
       {/* Navigation */}
       <nav className="dashboard-nav" aria-label="Dashboard sections">

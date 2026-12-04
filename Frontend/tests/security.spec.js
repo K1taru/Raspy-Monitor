@@ -64,6 +64,36 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await expect(page.getByText('Fan curve saved')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  const accountMenu = page.getByLabel('Account menu');
+  await accountMenu.click();
+  await page.getByRole('button', { name: 'View Server' }).click();
+  const cameraPrompt = page.getByRole('dialog', { name: 'View Server' });
+  await expect(cameraPrompt.getByLabel('Current password')).toBeFocused();
+  await expect(cameraPrompt.getByLabel('Fresh authenticator code')).toHaveCount(0);
+  await cameraPrompt.getByLabel('Current password').fill('Wrong password');
+  await cameraPrompt.getByRole('button', { name: 'Confirm action' }).click();
+  await expect(cameraPrompt.getByRole('alert')).toHaveText('Current password rejected');
+  let previewToken;
+  await page.route('**/camera/preview', route => {
+    previewToken = route.request().headers()['x-camera-token'];
+    return route.fulfill({ status: 503, json: { error: 'The Pi camera could not start.' } });
+  });
+  const cameraAuthorization = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/camera/authorize' && response.ok());
+  await cameraPrompt.getByLabel('Current password').fill('Browser fixture sample passphrase');
+  await cameraPrompt.getByRole('button', { name: 'Confirm action' }).click();
+  await expect(cameraPrompt.getByRole('alert')).toHaveText('The Pi camera could not start.');
+  const authorization = await cameraAuthorization;
+  expect(authorization.request().postDataJSON()).toEqual({ password: 'Browser fixture sample passphrase' });
+  expect(previewToken).toBe((await authorization.json()).token);
+  await cameraPrompt.getByRole('button', { name: 'Close' }).click();
+  await expect(accountMenu).toBeFocused();
+  await accountMenu.click();
+  await page.getByRole('button', { name: 'View Server' }).click();
+  await expect(cameraPrompt.getByLabel('Current password')).toHaveValue('');
+  await cameraPrompt.getByRole('button', { name: 'Cancel' }).click();
+  await expect(accountMenu).toBeFocused();
+
   await page.getByLabel('Account menu').click();
   await page.getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByLabel('Current password')).toBeVisible();

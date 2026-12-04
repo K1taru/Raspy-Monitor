@@ -136,27 +136,50 @@ class AuthenticationTests(unittest.TestCase):
 
     def test_camera_preview_authorization_and_cleanup(self):
         path = '/camera/preview'
+        authorize = '/camera/authorize'
         with patch('routes.camera.subprocess') as camera_subprocess:
             self.assertEqual(self.request(path, read=True).status_code, 401)
+            self.assertEqual(self.request(authorize, {'password': PASSWORD}).status_code, 401)
             self.enroll('camera-viewer')
             self.assertEqual(self.request(path, read=True).json['code'], 'admin_required')
+            self.assertEqual(self.request(authorize, {'password': PASSWORD}).json['code'], 'admin_required')
+            self.client = self.app.test_client()
+            generator = self.enroll('camera-admin', admin=True)
+            self.assertEqual(self.request(path, read=True).json['code'], 'camera_password_required')
+            self.assertEqual(self.request(authorize, {'password': PASSWORD}, headers={'X-CSRF-Token': 'wrong'})
+                             .json['code'], 'csrf_failed')
+            self.assertEqual(self.request(authorize, {'password': 'wrong'}).json['code'], 'step_up_failed')
+            self.assertEqual(self.request(authorize, {'totp': generator.now()}).json['code'], 'step_up_failed')
+            authorization = self.request(authorize, {'password': PASSWORD})
+            self.assertEqual(authorization.status_code, 200)
+            self.assertEqual(authorization.headers['Cache-Control'], 'no-store')
+            self.assertEqual(self.request(path, read=True).json['code'], 'camera_password_required')
+            self.assertEqual(self.request(path, read=True, headers={'X-Camera-Token': 'wrong'})
+                             .json['code'], 'camera_password_required')
             camera_subprocess.Popen.assert_not_called()
 
-        self.client = self.app.test_client()
-        self.enroll('camera-admin', admin=True)
+        headers = {'X-Camera-Token': authorization.json['token']}
         command = (sys.executable, '-c',
                    'import os, time; os.write(1, bytes.fromhex("ffd8ffd9")); time.sleep(10)')
         with patch('routes.camera.COMMAND', command):
-            response = self.request(path, read=True)
+            response = self.request(path, read=True, headers=headers)
             try:
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.headers['Cache-Control'], 'no-store')
                 self.assertEqual(next(iter(response.response)), b'/9j/2Q==\n')
-                self.assertEqual(self.request(path, read=True).status_code, 409)
+                self.assertEqual(self.request(path, read=True, headers=headers).status_code, 409)
             finally:
                 response.close()
-            with self.request(path, read=True) as reopened:
+            self.assertEqual(self.request('/auth/refresh').status_code, 200)
+            with self.request(path, read=True, headers=headers) as reopened:
                 self.assertEqual(reopened.status_code, 200)
+        self.assertEqual(self.request('/auth/logout').status_code, 200)
+        self.assertEqual(self.request(path, read=True, headers=headers).status_code, 401)
+        self.assertEqual(self.password_login('camera-admin').json['next'], 'totp')
+        future = authentication.now() + 30
+        with patch.object(authentication, 'now', return_value=future):
+            self.assertEqual(self.request('/auth/mfa', {'totp': generator.at(future)}).status_code, 200)
+        self.assertEqual(self.request(path, read=True, headers=headers).json['code'], 'camera_password_required')
 
     def test_migration_admin_step_up_and_replay(self):
         generator = self.enroll('legacy', admin=True, legacy=True)

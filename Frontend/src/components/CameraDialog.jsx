@@ -23,7 +23,7 @@ async function readPreview(response, showFrame) {
   if (!complete) throw new Error('The camera feed stopped. Try again.');
 }
 
-export default function CameraDialog({ onClose }) {
+export default function CameraDialog({ token, onClose }) {
   const dialog = useRef(null);
   const [frame, setFrame] = useState('');
   const [error, setError] = useState('');
@@ -39,7 +39,7 @@ export default function CameraDialog({ onClose }) {
     async function connect() {
       while (!signal.aborted) {
         if (!await refreshSession()) throw new Error('Sign in again to view the camera.');
-        const response = await fetch('/camera/preview', { signal });
+        const response = await fetch('/camera/preview', { signal, headers: { 'X-Camera-Token': token } });
         if (!response.ok) {
           const result = await response.json().catch(() => null);
           throw new Error(result?.error || 'The camera is unavailable.');
@@ -53,7 +53,7 @@ export default function CameraDialog({ onClose }) {
       setError(problem.message);
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, token]);
 
   return (
     <dialog className="camera-dialog" ref={dialog} aria-labelledby="camera-title" onClose={onClose}>

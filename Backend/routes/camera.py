@@ -1,15 +1,18 @@
 """Authenticated, on-demand preview of the Pi's ribbon camera."""
 import base64
 from contextlib import ExitStack
+import hmac
 import os
 from select import select
 import subprocess
 from threading import Lock
 from time import monotonic
 
-from flask import Blueprint, Response, request
+from flask import Blueprint, Response, current_app, jsonify, request
+from flask_jwt_extended import get_jwt
 
-from core.security import error
+from core.extensions import limiter
+from core.security import error, matches
 from utils.decorators import admin_required
 
 
@@ -62,9 +65,23 @@ def preview(capture, cleanup):
         yield b'.\n'
 
 
+def preview_token():
+    session_id = get_jwt()['sid']
+    return hmac.new(current_app.secret_key.encode(), f'camera-preview:{session_id}'.encode(), 'sha256').hexdigest()
+
+
+@camera_bp.post('/camera/authorize')
+@limiter.shared_limit('15/minute', scope='step_up_ip')
+@admin_required(require_totp=False)
+def authorize_preview():
+    return jsonify(token=preview_token())
+
+
 @camera_bp.get('/camera/preview')
 @admin_required
 def camera_preview():
+    if not matches(request.headers.get('X-Camera-Token'), preview_token()):
+        return error('camera_password_required', 'Confirm your password to view the camera.', 403)
     if request.method == 'HEAD':
         return Response(status=204)
     if not camera_lock.acquire(blocking=False):
