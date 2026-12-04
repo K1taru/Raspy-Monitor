@@ -203,7 +203,7 @@ def audit(event, user_id=None):
     current_app.logger.warning('security event=%s actor=%s ip=%s', event, user_id, g.client_ip)
 
 
-def step_up(conn, payload):
+def step_up(conn, payload, *, require_totp=True):
     user = active_user(conn, get_jwt()['sid'], g.auth_user['id'])
     password = payload.get('password')
     delay = account_delay(user['username'], scope='step-up') if user else 0
@@ -211,7 +211,7 @@ def step_up(conn, payload):
         audit('step_up_rate_limited', user['id'])
         raise TooManyRequests(retry_after=delay)
     if (user is None or not valid_password(password) or not check_password_hash(user['password_hash'], password)
-            or not accept_totp(conn, user, payload.get('totp'), user['totp_secret'])):
+            or (require_totp and not accept_totp(conn, user, payload.get('totp'), user['totp_secret']))):
         if user:
             account_delay(user['username'], failed=True, scope='step-up')
         audit('step_up_failed', g.auth_user['id'])

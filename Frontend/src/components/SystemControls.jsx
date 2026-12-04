@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Settings, Cpu, Fan, Power, AlertCircle, Check, Wind, Zap } from 'lucide-react';
+import { protectedPost } from '../api';
 import FanCurve from './FanCurve';
 import { useStepUp } from './StepUp';
 import LoadingStatus from './LoadingStatus';
@@ -14,6 +15,7 @@ function SystemControls() {
   const [fan, setFan] = useState({ available: false, speed: 50, rpm: 0, mode: 'kernel', manualSpeed: 50 });
   const [fanSpeed, setFanSpeed] = useState(50);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
   const stepUp = useStepUp();
   const fanPollRef = useRef(null);
@@ -55,40 +57,24 @@ function SystemControls() {
     }
   };
 
-  const handleGovernorChange = (newGovernor) => stepUp({
-    title: `Set CPU governor to ${newGovernor}`,
-    url: '/system/governor',
-    payload: { governor: newGovernor },
-    onSuccess: ({ message }) => {
-      showMessage('success', message);
-      fetchGovernor();
-    },
-  });
-
-  const handleFanMode = (mode) => stepUp({
-    title: `Set fan mode to ${mode}`,
-    url: '/system/fan',
-    payload: { mode },
-    onSuccess: ({ message }) => {
-      showMessage('success', message);
-      fetchFan();
-    },
-  });
-
-  const saveFanSpeed = () => stepUp({
-    title: `Set fan speed to ${fanSpeed}%`,
-    url: '/system/fan',
-    payload: { speed: fanSpeed },
-    onSuccess: ({ message }) => {
-      showMessage('success', message);
-      fetchFan();
-    },
-  });
+  const saveControl = async (url, settings, refresh) => {
+    setSaving(true);
+    try {
+      const { data } = await protectedPost(url, settings);
+      showMessage('success', data.message);
+      await refresh();
+    } catch (error) {
+      showMessage('error', error.response?.data?.error || 'Unable to update system settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleReboot = () => stepUp({
     title: 'Reboot the Raspberry Pi',
     description: 'A reboot will disconnect all users.',
     url: '/system/reboot',
+    requireTotp: true,
     onSuccess: ({ message }) => showMessage('success', message),
   });
 
@@ -143,8 +129,8 @@ function SystemControls() {
             <button
               key={gov}
               className={`governor-card ${governor.current === gov ? 'active' : ''}`}
-              onClick={() => handleGovernorChange(gov)}
-              disabled={governor.current === gov}
+              onClick={() => saveControl('/system/governor', { governor: gov }, fetchGovernor)}
+              disabled={saving || governor.current === gov}
             >
               <div className="governor-name">{gov}</div>
               <div className="governor-description">
@@ -208,21 +194,24 @@ function SystemControls() {
             <div className="fan-mode-buttons">
               <button
                 className={`mode-btn ${fan.mode === 'auto' ? 'active auto' : ''}`}
-                onClick={() => handleFanMode('auto')}
+                onClick={() => saveControl('/system/fan', { mode: 'auto' }, fetchFan)}
+                disabled={saving}
               >
                 <Fan size={16} />
                 Auto
               </button>
               <button
                 className={`mode-btn ${fan.mode === 'manual' ? 'active manual' : ''}`}
-                onClick={() => handleFanMode('manual')}
+                onClick={() => saveControl('/system/fan', { mode: 'manual' }, fetchFan)}
+                disabled={saving}
               >
                 <Settings size={16} />
                 Manual
               </button>
               <button
                 className={`mode-btn turbo-btn ${fan.mode === 'turbo' ? 'active turbo' : ''}`}
-                onClick={() => handleFanMode('turbo')}
+                onClick={() => saveControl('/system/fan', { mode: 'turbo' }, fetchFan)}
+                disabled={saving}
               >
                 <Zap size={16} />
                 Turbo
@@ -241,11 +230,12 @@ function SystemControls() {
                 min="0"
                 max="100"
                 value={fanSpeed}
-                disabled={fan.mode !== 'manual'}
+                disabled={saving || fan.mode !== 'manual'}
                 onChange={(e) => setFanSpeed(Number(e.target.value))}
                 className="fan-slider"
               />
-              <button className="btn btn-secondary" onClick={saveFanSpeed}>Apply fan speed</button>
+              <button className="btn btn-secondary" disabled={saving || fan.mode !== 'manual'}
+                onClick={() => saveControl('/system/fan', { speed: fanSpeed }, fetchFan)}>Apply fan speed</button>
             </div>
           </>
         )}

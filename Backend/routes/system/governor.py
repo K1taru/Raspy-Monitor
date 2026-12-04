@@ -1,8 +1,9 @@
 """
 CPU performance profile routes — /system/governor  (admin only)
 """
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
+from core.authentication import audit
 from services.hardware import HardwareError, hardware_request
 from utils.decorators import admin_required
 from utils.logger import ops_log
@@ -14,7 +15,7 @@ _AVAILABLE_PATH  = '/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_gover
 
 
 @governor_bp.route('/governor', methods=['GET', 'POST'])
-@admin_required
+@admin_required(require_step_up=False)
 def cpu_governor():
     if request.method == 'GET':
         try:
@@ -28,7 +29,7 @@ def cpu_governor():
             ops_log.error('Governor GET failed: %s', e)
             return jsonify({'error': 'Governor status unavailable'}), 500
 
-    # POST
+    audit(request.endpoint, g.auth_user['id'])
     data = request.get_json(silent=True)
     governor = data.get('governor') if isinstance(data, dict) else None
     if not isinstance(governor, str) or not governor:

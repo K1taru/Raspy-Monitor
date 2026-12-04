@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Trash2, Save, AlertCircle, Check } from 'lucide-react';
-import { useStepUp } from './StepUp';
+import { protectedPost } from '../api';
 import LoadingStatus from './LoadingStatus';
 import '../styles/FanCurve.css';
 
 function FanCurve() {
-  const stepUp = useStepUp();
   const [points, setPoints] = useState([]);
   const [message, setMessage] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetchCurve();
@@ -52,12 +52,17 @@ function FanCurve() {
     setPoints(points.filter((_, i) => i !== index));
   };
 
-  const saveCurve = () => stepUp({
-    title: 'Save fan curve',
-    url: '/system/fan/curve',
-    payload: { points },
-    onSuccess: () => showMessage('success', 'Fan curve saved'),
-  });
+  const saveCurve = async () => {
+    setSaving(true);
+    try {
+      await protectedPost('/system/fan/curve', { points });
+      showMessage('success', 'Fan curve saved');
+    } catch (error) {
+      showMessage('error', error.response?.data?.error || 'Unable to save the fan curve.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const showMessage = (type, text) => {
     setMessage({ type, text });
@@ -140,7 +145,7 @@ function FanCurve() {
           )}
           <span className="curve-hint">{points.length}/10 points</span>
         </div>
-        <button className="btn btn-primary" onClick={saveCurve}>
+        <button className="btn btn-primary" onClick={saveCurve} disabled={saving}>
           <Save size={16} />
           Save Curve
         </button>

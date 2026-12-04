@@ -49,6 +49,28 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   expect(Math.abs(age)).toBeLessThan(5 * 60_000);
   await expect(page.locator('.recharts-xAxis').getByText(label, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /control/i }).click();
+  await page.getByRole('button', { name: 'Manual', exact: true }).click();
+  await expect(page.getByText('Fan settings updated')).toBeVisible();
+  const speedRequest = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/system/fan' && response.request().method() === 'POST');
+  const speedSlider = page.locator('.fan-slider');
+  await expect(speedSlider).toBeEnabled();
+  await speedSlider.press('ArrowRight');
+  await page.getByRole('button', { name: 'Apply fan speed' }).click();
+  const speedResponse = await speedRequest;
+  expect(speedResponse.ok()).toBe(true);
+  expect(speedResponse.request().postDataJSON()).toEqual({ speed: 51 });
+  await page.getByRole('button', { name: 'Save Curve' }).click();
+  await expect(page.getByText('Fan curve saved')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByLabel('Account menu').click();
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByLabel('Current password')).toBeVisible();
+  await expect(page.getByLabel('Fresh authenticator code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByLabel('Account menu').click();
+
   await page.getByRole('button', { name: /reboot/i }).click();
   await page.getByLabel('Current password').fill('Browser fixture sample passphrase');
   await expect.poll(code, { timeout: 35_000, intervals: [500] }).not.toBe(initialCode);

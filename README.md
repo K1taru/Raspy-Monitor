@@ -2,7 +2,7 @@
 
 **See how your Raspberry Pi is doing and manage its cooling from one dashboard.**
 
-Raspy Monitor is a web app for Raspberry Pi owners who run websites, home servers, or personal projects. It shows current system health, recent trends, and active processes so you can investigate heat or slowdowns. Administrators can adjust the fan and CPU performance settings or reboot the Pi after confirming their identity.
+Raspy Monitor is a web app for Raspberry Pi owners who run websites, home servers, or personal projects. It shows current system health, recent trends, and active processes so you can investigate heat or slowdowns. Signed-in administrators can adjust fan and CPU settings. Rebooting the Pi requires the current password and a fresh authenticator code.
 
 [Deploy on a Raspberry Pi](setup/SERVER.md) · [Set up locally](setup/SETUP.md) · [Security operations](setup/SECURITY.md)
 

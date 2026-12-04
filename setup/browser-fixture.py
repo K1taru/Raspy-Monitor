@@ -6,6 +6,7 @@ from core.authentication import digest, now
 from database import db_connection
 from routes import dist
 from routes.system import fan, power
+from services import fan_curve
 from werkzeug.security import generate_password_hash
 from waitress import serve
 
@@ -25,5 +26,6 @@ with db_connection(write=True) as conn:
 os.environ['HARDWARE_CONTROLS'] = 'true'
 dist.hardware_available = lambda: True
 fan.hardware_request = lambda *_args, **_kwargs: {'available': True, 'override_active': True}
+fan_curve.hardware_request = lambda *_args, **_kwargs: None
 power.hardware_request = lambda *_args, **_kwargs: None
 serve(app, host='127.0.0.1', port=app.config['PORT'])

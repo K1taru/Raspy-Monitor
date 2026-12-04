@@ -264,9 +264,9 @@ def change_password():
     if problem:
         return error('password_rejected', problem, 400)
     with db_connection(write=True) as conn:
-        user = step_up(conn, data)
+        user = step_up(conn, data, require_totp=False)
         if not user:
-            return error('step_up_failed', 'Password or authenticator code rejected', 403)
+            return error('step_up_failed', 'Current password rejected', 403)
         if check_password_hash(user['password_hash'], data['new_password']):
             return error('password_rejected', 'Choose a different password', 400)
         conn.execute('UPDATE users SET password_hash = ? WHERE id = ?',
@@ -281,9 +281,9 @@ def change_password():
 @jwt_required()
 def disable_mfa():
     with db_connection(write=True) as conn:
-        user = step_up(conn, payload())
+        user = step_up(conn, payload(), require_totp=False)
         if not user:
-            return error('step_up_failed', 'Password or authenticator code rejected', 403)
+            return error('step_up_failed', 'Current password rejected', 403)
         conn.execute('UPDATE users SET totp_secret = NULL, last_totp_step = -1 WHERE id = ?', (user['id'],))
         revoke_user(conn, user['id'])
         audit('mfa_disabled', user['id'])

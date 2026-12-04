@@ -55,12 +55,12 @@ export default function StepUpProvider({ children }) {
           <form className="login-form" onSubmit={submit}>
             <span className="step-up-kicker">IDENTITY CHECK</span>
             <h2 id="step-up-title">{action.title}</h2>
-            <p id="step-up-description">{action.description || 'Confirm this action with your current password and a fresh authenticator code.'}</p>
+            <p id="step-up-description">{action.description || 'Confirm this action with your current password.'}</p>
             {error && <p className="error-message motion-enter" role="alert">{error}</p>}
             <label>Current password <input name="password" type="password" autoComplete="current-password" autoFocus required /></label>
-            <label>Fresh authenticator code <input name="totp" autoComplete="one-time-code"
+            {action.requireTotp && <label>Fresh authenticator code <input name="totp" autoComplete="one-time-code"
               inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
-              <span className="field-hint">Use a code you have not submitted before.</span></label>
+              <span className="field-hint">Use a code you have not submitted before.</span></label>}
             {action.newPassword && <label>New password <input name="new_password" type="password"
               autoComplete="new-password" minLength={15} maxLength={128} required />
               <span className="field-hint">Use 15–128 characters; spaces and passphrases are supported.</span></label>}

@@ -136,11 +136,11 @@ class AuthenticationTests(unittest.TestCase):
 
     def test_camera_preview_authorization_and_cleanup(self):
         path = '/camera/preview'
-        with patch('routes.camera.subprocess.Popen') as capture:
+        with patch('routes.camera.subprocess') as camera_subprocess:
             self.assertEqual(self.request(path, read=True).status_code, 401)
             self.enroll('camera-viewer')
             self.assertEqual(self.request(path, read=True).json['code'], 'admin_required')
-            capture.assert_not_called()
+            camera_subprocess.Popen.assert_not_called()
 
         self.client = self.app.test_client()
         self.enroll('camera-admin', admin=True)
@@ -169,6 +169,9 @@ class AuthenticationTests(unittest.TestCase):
             future = authentication.now() + 30
             with patch.object(authentication, 'now', return_value=future):
                 code = generator.at(future)
+                self.assertEqual(self.request('/system/reboot', {'password': PASSWORD}).json['code'], 'step_up_failed')
+                self.assertEqual(self.request('/system/reboot', {'totp': code}).json['code'], 'step_up_failed')
+                broker.assert_not_called()
                 self.assertEqual(self.request('/system/reboot', {'password': PASSWORD, 'totp': code}).status_code, 200)
                 self.assertEqual(self.request('/system/reboot', {'password': PASSWORD, 'totp': code}).status_code, 403)
             broker.assert_called_once_with('reboot')
@@ -208,37 +211,44 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(result.status_code, 429)
         self.assertIn('Retry-After', result.headers)
 
-    def test_all_sensitive_writes_require_fresh_step_up(self):
-        generator = self.enroll('controls', admin=True)
-        sensitive = (
-            ('/system/fan', {'mode': 'manual', 'speed': 25}, ('fan_set', {'value': 64})),
-            ('/system/fan/curve', {'points': [{'temp': 40, 'speed': 50}]}, None),
-            ('/system/governor', {'governor': 'powersave'}, ('governor', {'value': 'powersave'})),
-            ('/auth/change-password', {'new_password': 'A different fixture passphrase'}, None),
+    def test_fan_and_governor_writes_use_admin_session(self):
+        self.enroll('controls', admin=True)
+        curve = [{'temp': 40, 'speed': 50}]
+        controls = (
+            ('/system/fan', {'mode': 'manual'}),
+            ('/system/fan', {'speed': 25}),
+            ('/system/fan/curve', {'points': curve}),
+            ('/system/governor', {'governor': 'powersave'}),
         )
-        original_time = authentication.now()
         with (patch.dict(os.environ, HARDWARE_CONTROLS='true'),
               patch('services.fan_curve.hardware_request') as fan,
               patch('routes.system.governor.hardware_request') as governor,
               patch('routes.system.governor.open', unittest.mock.mock_open(read_data='powersave performance'))):
-            for index, (path, data, call) in enumerate(sensitive, start=1):
-                self.assertEqual(self.request(path, data).json['code'], 'step_up_failed')
-                future = original_time + 30 * index
-                with patch.object(authentication, 'now', return_value=future):
-                    response = self.request(path, data | {'password': PASSWORD, 'totp': generator.at(future)})
+            for path, data in controls:
+                self.assertEqual(self.request(path, data, client=self.app.test_client()).status_code, 401)
+                self.assertEqual(self.request(path, data, headers={'X-CSRF-Token': 'wrong'}).json['code'], 'csrf_failed')
+            fan.assert_not_called()
+            governor.assert_not_called()
+            for path, data in controls:
+                response = self.request(path, data)
                 self.assertEqual(response.status_code, 200, response.json)
-                if call and call[0] == 'fan_set':
-                    fan.assert_called_once_with(call[0], **call[1])
-                if call and call[0] == 'governor':
-                    governor.assert_called_once_with(call[0], **call[1])
+            self.assertEqual(fan.call_count, 2)
+            fan.assert_called_with('fan_set', value=64)
+            governor.assert_called_once_with('governor', value='powersave')
+            self.assertEqual(self.request('/system/fan/curve', read=True).json['points'], curve)
+
+    def test_password_change_confirms_current_password_and_revokes_session(self):
+        self.enroll('change-password')
+        data = {'new_password': 'A different fixture passphrase'}
+        self.assertEqual(self.request('/auth/change-password', data).json['code'], 'step_up_failed')
+        response = self.request('/auth/change-password', data | {'password': PASSWORD})
+        self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
 
     def test_factor_removal_revokes_and_requires_new_enrollment(self):
-        generator = self.enroll('replace-factor')
+        self.enroll('replace-factor')
         self.assertEqual(self.request('/auth/mfa/disable').json['code'], 'step_up_failed')
-        future = authentication.now() + 30
-        with patch.object(authentication, 'now', return_value=future):
-            response = self.request('/auth/mfa/disable', {'password': PASSWORD, 'totp': generator.at(future)})
+        response = self.request('/auth/mfa/disable', {'password': PASSWORD})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
         self.assertEqual(self.password_login('replace-factor').json['next'], 'enroll')
