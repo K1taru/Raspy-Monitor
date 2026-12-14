@@ -12,7 +12,7 @@ Raspy Monitor is a web app for Raspberry Pi owners who run websites, home server
 - **Review recent trends.** Compare temperature and resource usage over the last 1, 6, or 24 hours.
 - **Find busy processes.** Search and sort running programs by CPU or memory use.
 - **Control cooling and performance.** Administrators can set fan speed, edit the temperature curve, choose a CPU governor, or reboot the Pi when the optional hardware service is enabled.
-- **Manage access.** An operator creates accounts. Every user enrolls an authenticator app, and sensitive changes require their password and a fresh code.
+- **Manage access.** An operator creates accounts. Every user enrolls an authenticator app. Changing a password or removing an authenticator requires the current password.
 
 ## Tech stack
 
@@ -39,7 +39,7 @@ The old `setup/setup.sh` installer is retired. An existing Pi checks successful 
 
 ## Security and operation
 
-Users sign in with a password and a time-based code from an authenticator app. The browser receives a short-lived, HttpOnly access cookie backed by a revocable server-side session. Redis limits login attempts by account and client IP. Administrator hardware changes, password changes, and authenticator removal require the current password and a fresh code. The API checks request origin and CSRF tokens for writes, while production traffic enters through Cloudflare Tunnel and a local-only Waitress listener.
+Users sign in with a password and a time-based code from an authenticator app. The browser receives a short-lived, HttpOnly access cookie backed by a revocable server-side session. Redis limits login attempts by account and client IP. Fan and CPU governor changes require an active administrator session. Reboot also requires the current password and a fresh authenticator code. Password changes and authenticator removal require the current password and revoke existing sessions. The API checks request origin and CSRF tokens for writes, while production traffic enters through Cloudflare Tunnel and a local-only Waitress listener.
 
 The [security guide](setup/SECURITY.md) covers first-time enrollment, recovery, key rotation, encrypted backups, and deployment cutover. The [OWASP ASVS 5.0.0 matrix](setup/ASVS-5.0.0.csv) records implemented controls, local evidence, open reviews, and host checks. It is a working verification record rather than a claim of Level 2 certification.
 
@@ -50,6 +50,8 @@ Flask serves the built React dashboard and collects system metrics through `psut
 GitHub Actions builds and tests an ARM64 release. On the Pi, a user timer selects a successful first-attempt build for the current `main` commit, verifies the artifact, backs up data, activates the release, and checks readiness. A failed deployment triggers the documented rollback path. See the [server guide](setup/SERVER.md) for the exact conditions and recovery steps.
 
 ## Tests and project files
+
+Contributors can start with the [repository guidance](AGENTS.md) to find the relevant feature guide and checks.
 
 The release workflow runs Jest session tests, builds the frontend, installs hash-locked Python dependencies, runs backend and hardware tests, exercises OTP entry and session behavior in Chromium, checks an encrypted backup restore, and audits dependencies. Its entry point is [`scripts/pi-ci.sh`](scripts/pi-ci.sh). Local execution needs the tools listed in the [setup guide](setup/SETUP.md), plus Redis, age, and Playwright Chromium for the full workflow.
 

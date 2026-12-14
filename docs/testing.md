@@ -1,0 +1,18 @@
+# Testing
+
+Run commands from the repository root. Start with the [local setup guide](../setup/SETUP.md) for Node.js 22, Python 3.12 or newer, and the hash-locked backend environment. The backend fixture scripts use `.venv/bin/python` by default and accept `RASPY_TEST_PYTHON` for an alternate prepared interpreter.
+
+## Select checks by change
+
+| Change | Checks and coverage |
+| --- | --- |
+| Frontend session or protected requests | `npm ci --prefix Frontend` then `npm test --prefix Frontend`. [Jest tests](../Frontend/tests/api.test.js) cover refresh coordination, sign-out, and CSRF on writes. |
+| UI, login, or browser flows | `npm run build --prefix Frontend`, `Frontend/node_modules/.bin/playwright install chromium`, then `bash setup/verify-browser.sh`. The [browser fixture](../setup/verify-browser.sh) uses Redis and local HTTPS. Playwright covers OTP entry, narrow screens, reduced motion, enrollment, polling, and session revocation. |
+| Backend authorization, camera, or hardware | `bash setup/verify-release.sh`. It starts the security fixture, runs the hardware verifier, and exercises backend security and CI/CD tests. Redis is required. |
+| CI/CD dashboard or Pi pull service | `python3 -m unittest discover -s tests -p test_cicd.py` for status and discovery. Use `python3 -m unittest discover -s tests -p test_pull_service.py` for release eligibility, artifact checks, and deployment outcomes. |
+| Backup and restore | `bash setup/verify-backup.sh` with the backend environment and `age` available. See the [security runbook](../setup/SECURITY.md) for rehearsal and evidence. |
+| Documentation | Run `git diff --check`, resolve relative links from the file containing each link, and compare commands and behavior with source. |
+
+## Hosted release checks
+
+[The release workflow](../.github/workflows/release.yml) runs [pi-ci.sh](../scripts/pi-ci.sh) on ARM64 with Node.js, Python, Redis, `age`, Playwright Chromium, and `pip-audit`. It tests and builds the browser app, prepares hash-locked wheels, runs the backend, browser, and restore checks, and audits dependencies. Use the [deployment guide](deployment.md) for artifact eligibility and use the [ASVS matrix](../setup/ASVS-5.0.0.csv) to locate security evidence and host-only checks.
