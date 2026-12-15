@@ -29,4 +29,4 @@ Use the [HTTPS browser test](../../Frontend/tests/security.spec.js) for authenti
 
 ## Related Documentation
 
-[Architecture](../architecture.md) covers collection and storage. [Design](../../DESIGN.md) covers data presentation, responsive layouts, and motion.
+[Architecture](../architecture.md) covers collection and storage. [Design](../DESIGN.md) covers data presentation, responsive layouts, and motion.

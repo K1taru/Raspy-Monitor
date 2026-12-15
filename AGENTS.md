@@ -14,7 +14,7 @@ Raspy Monitor is a Raspberry Pi dashboard for current system health, historical 
 
 ## Choose context by task
 
-Read the relevant module before editing its implementation. Follow related guides when a change crosses a boundary. Read the design guide before substantial UI or interaction changes.
+Read the relevant module before editing its implementation. Follow related guides when a change crosses a boundary. Read the design guide before substantial UI or interaction changes. Create or update the design guide at `docs/DESIGN.md`.
 
 | Task | Read |
 | --- | --- |
@@ -24,7 +24,7 @@ Read the relevant module before editing its implementation. Follow related guide
 | Camera streaming or preview cleanup | [Camera](docs/modules/camera.md) |
 | Camera authorization | [Camera](docs/modules/camera.md) and [Authentication](docs/modules/authentication.md) |
 | CI/CD dashboard, projects, or release status | [CI/CD dashboard](docs/modules/cicd-dashboard.md) |
-| UI, accessibility, animation, or transitions | [Design](DESIGN.md) and the affected module |
+| UI, accessibility, animation, or transitions | [Design](docs/DESIGN.md) and the affected module |
 | Shared infrastructure or data flow | [Architecture](docs/architecture.md) and affected modules |
 | Release or rollback behavior | [Deployment](docs/deployment.md) and [Testing](docs/testing.md) |
 | Setup or verification commands | [Local setup](setup/SETUP.md) and [Testing](docs/testing.md) |

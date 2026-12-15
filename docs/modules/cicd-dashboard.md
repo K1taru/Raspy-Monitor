@@ -31,4 +31,4 @@ Use [dashboard tests](../../tests/test_cicd.py) for project discovery, status, a
 
 ## Related Documentation
 
-[Deployment](../deployment.md) covers the release pipeline and Pi activation. [Design](../../DESIGN.md) covers tab navigation and status feedback.
+[Deployment](../deployment.md) covers the release pipeline and Pi activation. [Design](../DESIGN.md) covers tab navigation and status feedback.

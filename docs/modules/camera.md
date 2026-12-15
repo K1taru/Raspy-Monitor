@@ -30,4 +30,4 @@ The [camera regression](../../tests/test_security.py) checks authorization and c
 
 ## Related Documentation
 
-[Authentication](authentication.md) covers action confirmation. [Design](../../DESIGN.md) covers dialogs, loading, and retry states.
+[Authentication](authentication.md) covers action confirmation. [Design](../DESIGN.md) covers dialogs, loading, and retry states.

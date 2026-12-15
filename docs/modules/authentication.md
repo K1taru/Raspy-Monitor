@@ -37,4 +37,4 @@ Check [auth regressions](../../tests/test_security.py), [session client tests](.
 
 ## Related Documentation
 
-[Security operations](../../setup/SECURITY.md) covers account provisioning and recovery. See [Design](../../DESIGN.md) for forms and confirmation dialogs.
+[Security operations](../../setup/SECURITY.md) covers account provisioning and recovery. See [Design](../DESIGN.md) for forms and confirmation dialogs.

@@ -29,4 +29,4 @@ Use [the hardware verifier](../../setup/verify-hardware.py) and [backend securit
 
 ## Related Documentation
 
-[Design](../../DESIGN.md) covers controls, feedback, and confirmation dialogs.
+[Design](../DESIGN.md) covers controls, feedback, and confirmation dialogs.
