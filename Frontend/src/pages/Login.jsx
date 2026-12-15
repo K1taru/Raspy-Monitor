@@ -106,15 +106,15 @@ export default function Login({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-container">
-        <aside className="login-intro motion-enter-page">
-          <div className="login-brand"><Terminal size={25} /> RASPY MONITOR</div>
-          <div><span className="login-eyebrow">PRIVATE SYSTEM CONSOLE</span>
+        <aside className="login-intro">
+          <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
+          <div>
             <p className="login-intro-headline">Keep a clear view of your Pi.</p>
             <p>Live system health, history, and controls in one protected workspace.</p></div>
         </aside>
-        <section className="login-card" aria-labelledby="login-title">
-          <div className="login-mobile-brand motion-enter"><Terminal size={22} /> RASPY MONITOR</div>
-          <div className="login-header motion-enter" key={stage}>
+        <section className="login-card card" aria-labelledby="login-title">
+          <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
+          <div className="login-header" key={stage}>
             <h1 id="login-title">{title}</h1>
             <p>{description}</p>
           </div>
@@ -122,19 +122,19 @@ export default function Login({ onLogin }) {
             <div className="enrollment-panel motion-enter">
               <div className="enrollment-qr"><img src={enrollment.qr} alt="Authenticator setup QR code" width="180" height="180" /></div>
               <p>Can’t scan? Enter this setup key in your authenticator:</p>
-              <code className="enrollment-key">{enrollment.seed}</code>
+              <code className="field enrollment-key data-value">{enrollment.seed}</code>
               <p className="field-hint">Keep this key private. Use the next code if one was already accepted.</p>
             </div>
           )}
           <form ref={formRef} key={`form-${stage}`} className="login-form motion-enter" onSubmit={submit} aria-busy={busy}>
-            {error && <p role="alert" className="error-message motion-enter">{error}</p>}
+            {error && <p role="alert" className="notice notice--error motion-enter">{error}</p>}
             {stage === 'password' && <>
-              <label>Username<input name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
-              <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+              <label>Username<input className="field" name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
+              <label>Password<input className="field" name="password" type="password" autoComplete="current-password" required /></label>
             </>}
-            {stage === 'activate' && <label>Activation code<input name="activation_code" autoComplete="off" autoFocus required />
+            {stage === 'activate' && <label>Activation code<input className="field" name="activation_code" autoComplete="off" autoFocus required />
               <span className="field-hint">This code expires 10 minutes after it is issued.</span></label>}
-            {stage === 'confirm' && challenge.passwordUpdate && <label>New password<input name="new_password" type="password"
+            {stage === 'confirm' && challenge.passwordUpdate && <label>New password<input className="field" name="new_password" type="password"
               autoComplete="new-password" minLength={15} maxLength={128} required onBlur={event => {
                 if (!event.relatedTarget?.closest('.login-back')) autoSubmit({ currentTarget: event.target.form });
               }} />
@@ -142,7 +142,7 @@ export default function Login({ onLogin }) {
             {isCodeStage && <fieldset className="otp-field">
               <legend>Authenticator code</legend>
               <div className="otp-boxes">
-                {digits.map((value, index) => <input key={index}
+                {digits.map((value, index) => <input className="field" key={index}
                   ref={element => { codeInputs.current[index] = element; }}
                   aria-label={`Authenticator code, digit ${index + 1}`}
                   aria-describedby="otp-hint" aria-invalid={Boolean(error)}
@@ -173,7 +173,7 @@ export default function Login({ onLogin }) {
           {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
             {busy && <><Spinner />Verifying…</>}
           </p>}
-          {stage !== 'password' && <button className="login-back motion-enter" type="button" disabled={busy} onClick={() => {
+          {stage !== 'password' && <button className="btn btn-ghost login-back" type="button" disabled={busy} onClick={() => {
             setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
           }}>Back to sign in</button>}
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>

@@ -72,50 +72,47 @@ function FanCurve() {
   if (loading) return <LoadingStatus panel>Loading fan curve…</LoadingStatus>;
 
   return (
-    <div className="fan-curve-container motion-enter">
+    <div className="fan-curve-container">
       {message && (
-        <div className={`curve-message motion-enter ${message.type}`}>
-          {message.type === 'success' ? <Check size={16} /> : <AlertCircle size={16} />}
+        <div className={`notice notice--${message.type} motion-enter`} role="status">
+          {message.type === 'success' ? <Check size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
           <span>{message.text}</span>
         </div>
       )}
 
       <div className="curve-table">
-        <div className="curve-header">
-          <span className="curve-col-temp">Temp</span>
-          <span className="curve-col-speed">Speed</span>
-          <span className="curve-col-bar"></span>
-          <span className="curve-col-action"></span>
-        </div>
-
         {points.map((point, index) => (
           <div className="curve-row" key={index}>
-            <div className="curve-col-temp">
+            <label className="curve-point curve-point--temp">
+              <span className="data-label">Temp</span>
               <input
                 type="range"
                 min="0"
                 max="110"
                 value={point.temp}
                 onChange={(e) => updatePoint(index, 'temp', e.target.value)}
-                className="temp-slider"
+                className="range" aria-label={`Point ${index + 1} temp`}
+                aria-valuetext={`${point.temp}°C`}
               />
-              <span className="temp-label">{point.temp}°C</span>
-            </div>
-            <div className="curve-col-speed">
+              <span className="data-value" aria-hidden="true">{point.temp}°C</span>
+            </label>
+            <label className="curve-point curve-point--speed">
+              <span className="data-label">Speed</span>
               <input
                 type="range"
                 min="0"
                 max="100"
                 value={point.speed}
                 onChange={(e) => updatePoint(index, 'speed', e.target.value)}
-                className="speed-slider"
+                className="range" aria-label={`Point ${index + 1} speed`}
+                aria-valuetext={`${point.speed}%`}
               />
-              <span className="speed-label">{point.speed}%</span>
-            </div>
-            <div className="curve-col-bar">
-              <div className="bar-track">
+              <span className="data-value" aria-hidden="true">{point.speed}%</span>
+            </label>
+            <div className="curve-col-bar" aria-hidden="true">
+              <div className="meter">
                 <div
-                  className="bar-fill motion-meter"
+                  className="meter-fill motion-meter"
                   style={{ '--meter-value': point.speed / 100 }}
                 />
               </div>
@@ -123,11 +120,11 @@ function FanCurve() {
             <div className="curve-col-action">
               {points.length > 1 && (
                 <button
-                  className="remove-btn"
+                  className="btn btn-ghost" type="button"
                   onClick={() => removePoint(index)}
-                  title="Remove point"
+                  aria-label={`Remove point ${index + 1}`}
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -136,17 +133,17 @@ function FanCurve() {
       </div>
 
       <div className="curve-actions">
-        <div className="curve-actions-left">
+        <div className="control-group">
           {points.length < 10 && (
             <button className="btn btn-ghost" onClick={addPoint}>
-              <Plus size={16} />
+              <Plus size={16} aria-hidden="true" />
               Add Point
             </button>
           )}
           <span className="curve-hint">{points.length}/10 points</span>
         </div>
         <button className="btn btn-primary" onClick={saveCurve} disabled={saving}>
-          <Save size={16} />
+          <Save size={16} aria-hidden="true" />
           Save Curve
         </button>
       </div>

@@ -12,7 +12,7 @@ Monitoring covers current Pi health, historical samples, charts, and viewing, se
 
 ## Data and Control Flow
 
-The dashboard polls current metrics every two seconds and refreshes the default history query every 30 seconds. The process view polls every five seconds while mounted. Independently, the backend samples approximately once a minute and prunes data older than 24 hours. History returns UTC timestamps in ascending order. The API clamps the requested range to 1–24 hours. The chart offers 1, 6, and 24 hour views.
+The dashboard polls current metrics every two seconds and refreshes the default history query every 30 seconds. The process view polls every five seconds while mounted. Independently, the backend samples approximately once a minute and prunes data older than 24 hours. History returns UTC timestamps in ascending order. The API clamps the requested range to 1–24 hours. The chart offers 1, 6, and 24 hour views. The series controls show the units and selected state, and the focused chart uses the arrow keys to inspect samples. The process table scrolls horizontally within its own focusable region on narrow screens.
 
 ## Rules and Constraints
 

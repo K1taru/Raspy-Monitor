@@ -1,6 +1,14 @@
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import '../styles/SystemChart.css';
+
+const timeRanges = [1, 6, 24];
+const metrics = {
+  cpu_temp: { name: 'CPU Temp (°C)', color: 'var(--accent-danger)', yAxis: 'left' },
+  cpu_percent: { name: 'CPU Usage (%)', color: 'var(--accent-primary)', yAxis: 'right' },
+  ram_percent: { name: 'RAM Usage (%)', color: 'var(--accent-secondary)', yAxis: 'right' },
+  disk_percent: { name: 'Disk Usage (%)', color: 'var(--accent-warning)', yAxis: 'right' },
+};
 
 function SystemChart({ history, onTimeRangeChange }) {
   const [timeRange, setTimeRange] = useState(1);
@@ -11,197 +19,77 @@ function SystemChart({ history, onTimeRangeChange }) {
     disk_percent: false,
   });
 
-  const handleTimeRangeChange = (hours) => {
-    setTimeRange(hours);
-    if (onTimeRangeChange) onTimeRangeChange(hours);
-  };
-
-  const formatTime = (timestamp) => {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString('en-US', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
-  };
-
-  const toggleMetric = (metric) => {
-    setSelectedMetrics(prev => ({
-      ...prev,
-      [metric]: !prev[metric]
-    }));
-  };
-
-  const metricsConfig = {
-    cpu_temp: { name: 'CPU Temp (°C)', color: '#ff3366', yAxis: 'left' },
-    cpu_percent: { name: 'CPU Usage (%)', color: '#00ff88', yAxis: 'right' },
-    ram_percent: { name: 'RAM Usage (%)', color: '#00d4ff', yAxis: 'right' },
-    disk_percent: { name: 'Disk Usage (%)', color: '#ffaa00', yAxis: 'right' },
-  };
-
-  // Format data for chart
+  const visibleMetrics = Object.entries(metrics).filter(([key]) => selectedMetrics[key]);
   const chartData = history.map(point => ({
-    time: formatTime(point.timestamp),
-    cpu_temp: point.cpu_temp,
-    cpu_percent: point.cpu_percent,
-    ram_percent: point.ram_percent,
-    disk_percent: point.disk_percent,
+    ...point,
+    time: new Date(point.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
   }));
+  const emptyMessage = chartData.length === 0 ? 'Collecting data… Check back in a minute.' : 'Select a metric to plot.';
 
   return (
-    <div className="system-chart-container">
-      <div className="card">
-        <div className="chart-header">
-          <h2>System Performance History</h2>
-          
-          <div className="chart-controls">
-            <div className="time-range-selector">
-              <button
-                className={timeRange === 1 ? 'active' : ''}
-                onClick={() => handleTimeRangeChange(1)}
-              >
-                1H
-              </button>
-              <button
-                className={timeRange === 6 ? 'active' : ''}
-                onClick={() => handleTimeRangeChange(6)}
-              >
-                6H
-              </button>
-              <button
-                className={timeRange === 24 ? 'active' : ''}
-                onClick={() => handleTimeRangeChange(24)}
-              >
-                24H
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="metric-toggles">
-          {Object.entries(metricsConfig).map(([key, config]) => (
-            <button
-              key={key}
-              className={`metric-toggle ${selectedMetrics[key] ? 'active' : ''}`}
-              onClick={() => toggleMetric(key)}
-              style={{
-                borderColor: selectedMetrics[key] ? config.color : 'var(--border)',
-              }}
-            >
-              <span 
-                className="metric-indicator"
-                style={{ backgroundColor: config.color }}
-              ></span>
-              {config.name}
+    <section className="card" aria-labelledby="history-title">
+      <div className="panel-header">
+        <h2 id="history-title">System Performance History</h2>
+        <div className="control-group time-range-selector" role="group" aria-label="History range">
+          {timeRanges.map(hours => (
+            <button key={hours} type="button" className="btn btn-choice"
+              aria-label={hours === 1 ? '1 hour' : `${hours} hours`}
+              aria-pressed={timeRange === hours} onClick={() => {
+                setTimeRange(hours);
+                onTimeRangeChange?.(hours);
+              }}>
+              {hours}H
             </button>
           ))}
         </div>
+      </div>
 
-        <div className="chart-wrapper">
-          <ResponsiveContainer width="100%" height={400}>
-            <LineChart data={chartData}>
+      <div className="control-group metric-toggles" role="group" aria-label="Chart metrics">
+        {Object.entries(metrics).map(([key, config]) => (
+          <button key={key} type="button" className="btn btn-choice"
+            aria-pressed={selectedMetrics[key]} style={{ '--button-accent': config.color }}
+            onClick={() => setSelectedMetrics(previous => ({ ...previous, [key]: !previous[key] }))}>
+            <span className="metric-indicator" aria-hidden="true" />
+            {config.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="chart-wrapper">
+        {chartData.length === 0 || visibleMetrics.length === 0 ? (
+          <p className="no-data">{emptyMessage}</p>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chartData} accessibilityLayer aria-label="System readings by time"
+              margin={{ top: 8, right: 4, bottom: 0, left: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis 
-                dataKey="time" 
-                stroke="var(--text-secondary)"
-                style={{ fontSize: '0.75rem' }}
-              />
-              <YAxis 
-                yAxisId="left"
-                stroke="var(--text-secondary)"
-                style={{ fontSize: '0.75rem' }}
-                label={{ value: 'Temperature (°C)', angle: -90, position: 'insideLeft' }}
-              />
-              <YAxis 
-                yAxisId="right"
-                orientation="right"
-                stroke="var(--text-secondary)"
-                style={{ fontSize: '0.75rem' }}
-                label={{ value: 'Usage (%)', angle: 90, position: 'insideRight' }}
-              />
-              <Tooltip 
+              <XAxis dataKey="time" stroke="var(--text-secondary)" minTickGap={24} />
+              <YAxis yAxisId="left" width={52} stroke="var(--text-secondary)"
+                hide={!selectedMetrics.cpu_temp} label={{ value: 'Temp (°C)', angle: -90, position: 'insideLeft' }} />
+              <YAxis yAxisId="right" orientation="right" width={52} stroke="var(--text-secondary)"
+                hide={!visibleMetrics.some(([, config]) => config.yAxis === 'right')}
+                label={{ value: 'Usage (%)', angle: 90, position: 'insideRight' }} />
+              <Tooltip
                 isAnimationActive={false}
                 contentStyle={{
                   backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  borderRadius: '4px',
+                  border: '1px solid var(--border-bright)',
+                  borderRadius: 'var(--radius-control)',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--text-xs)',
                 }}
                 labelStyle={{ color: 'var(--text-primary)' }}
               />
-              <Legend 
-                wrapperStyle={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.85rem',
-                }}
-              />
-              
-              {selectedMetrics.cpu_temp && (
-                <Line
-                  yAxisId="left"
-                  type="monotone"
-                  dataKey="cpu_temp"
-                  stroke={metricsConfig.cpu_temp.color}
-                  name={metricsConfig.cpu_temp.name}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={false}
-                />
-              )}
-              
-              {selectedMetrics.cpu_percent && (
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="cpu_percent"
-                  stroke={metricsConfig.cpu_percent.color}
-                  name={metricsConfig.cpu_percent.name}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={false}
-                />
-              )}
-              
-              {selectedMetrics.ram_percent && (
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="ram_percent"
-                  stroke={metricsConfig.ram_percent.color}
-                  name={metricsConfig.ram_percent.name}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={false}
-                />
-              )}
-              
-              {selectedMetrics.disk_percent && (
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="disk_percent"
-                  stroke={metricsConfig.disk_percent.color}
-                  name={metricsConfig.disk_percent.name}
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4 }}
-                  isAnimationActive={false}
-                />
-              )}
+              {visibleMetrics.map(([key, config]) => (
+                <Line key={key} dataKey={key} name={config.name} yAxisId={config.yAxis}
+                  type="monotone" stroke={config.color} strokeWidth={2} dot={false}
+                  activeDot={{ r: 4 }} isAnimationActive={false} />
+              ))}
             </LineChart>
           </ResponsiveContainer>
-        </div>
-
-        {chartData.length === 0 && (
-          <div className="no-data">
-            <p>Collecting data... Check back in a minute.</p>
-          </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 

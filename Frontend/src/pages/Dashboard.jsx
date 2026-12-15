@@ -6,7 +6,6 @@ import {
   Cpu,
   MemoryStick,
   HardDrive,
-  Thermometer,
   Gauge,
   Network,
   LogOut,
@@ -42,6 +41,13 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
   const activeTab = ['overview', 'charts', 'processes', 'control', 'cicd'].includes(requestedTab)
     && (requestedTab !== 'control' || (user.is_admin && hardwareControls))
     ? requestedTab : 'overview';
+  const tabs = [
+    { id: 'overview', label: 'Overview', Icon: Activity },
+    { id: 'charts', label: 'Charts', Icon: Gauge },
+    { id: 'processes', label: 'Processes', Icon: Cpu },
+    ...(user.is_admin && hardwareControls ? [{ id: 'control', label: 'Control', Icon: Settings }] : []),
+    { id: 'cicd', label: 'CI/CD', Icon: GitBranch },
+  ];
   const setActiveTab = (tab) => setSearchParams(tab === 'overview' ? {} : { tab });
 
   useEffect(() => {
@@ -139,21 +145,19 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
     <div className="dashboard">
       {/* Header */}
       <header className="dashboard-header">
-        <div className="header-left">
-          <h1>RASPY MONITOR</h1>
-          <div className="status-badge">
-            <span className="status-dot online"></span>
-            <span>SYSTEM ONLINE</span>
+        <div className="dashboard-toolbar">
+          <div className="dashboard-brand">
+            <h1>Raspy Monitor</h1>
+            <span className="badge badge--good"><span className="status-dot" aria-hidden="true" /> System online</span>
           </div>
-        </div>
-
-        <div className="header-right">
           <details className="account-menu" ref={accountMenu}>
-            <summary aria-label="Account menu"><span className="user-info"><span className="user-name">{user.username}</span>
-              {user.is_admin && <span className="admin-badge">ADMIN</span>}</span>
-              <span className="account-menu-label">Account</span><ChevronDown className="motion-chevron" size={16} aria-hidden="true" /></summary>
+            <summary className="btn" aria-label="Account menu">
+              <span className="user-name">{user.username}</span>
+              {user.is_admin && <span className="badge">Admin</span>}
+              <ChevronDown className="motion-chevron" size={16} aria-hidden="true" />
+            </summary>
             <div className="account-menu-panel">
-              {user.is_admin && <button type="button" aria-haspopup="dialog" onClick={() => {
+              {user.is_admin && <button className="btn btn-ghost" type="button" aria-haspopup="dialog" onClick={() => {
                 accountMenu.current.open = false;
                 accountMenu.current.querySelector('summary').focus();
                 stepUp({
@@ -162,17 +166,17 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
                   onSuccess: ({ token }) => setCameraToken(token),
                 });
               }}><Video size={16} aria-hidden="true" /> View Server</button>}
-              <span className="account-menu-heading">ACCOUNT SECURITY</span>
-              <button type="button" onClick={() => stepUp({
+              <span className="account-menu-heading data-label">Account security</span>
+              <button className="btn btn-ghost" type="button" onClick={() => stepUp({
                 title: 'Change password', url: '/auth/change-password', newPassword: true,
                 onSuccess: onSessionEnded,
               })}>Change password</button>
-              <button className="account-danger" type="button" onClick={() => stepUp({
+              <button className="btn btn-ghost account-danger" type="button" onClick={() => stepUp({
                 title: 'Remove authenticator', url: '/auth/mfa/disable',
                 description: 'You will be signed out. Ask the operator for an activation code to enroll again.',
                 onSuccess: onSessionEnded,
               })}>Remove authenticator</button>
-              <button type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Sign out</button>
+              <button className="btn btn-ghost" type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Sign out</button>
             </div>
           </details>
         </div>
@@ -181,84 +185,51 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
 
       {/* Navigation */}
       <nav className="dashboard-nav" aria-label="Dashboard sections">
-        <button
-          className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-          onClick={() => setActiveTab('overview')}
-        >
-          <Activity size={18} />
-          Overview
-        </button>
-        <button
-          className={`nav-item ${activeTab === 'charts' ? 'active' : ''}`}
-          onClick={() => setActiveTab('charts')}
-        >
-          <Gauge size={18} />
-          Charts
-        </button>
-        <button
-          className={`nav-item ${activeTab === 'processes' ? 'active' : ''}`}
-          onClick={() => setActiveTab('processes')}
-        >
-          <Cpu size={18} />
-          Processes
-        </button>
-        {user.is_admin && hardwareControls && (
-          <>
-            <button
-              className={`nav-item ${activeTab === 'control' ? 'active' : ''}`}
-              onClick={() => setActiveTab('control')}
-            >
-              <Settings size={18} />
-              Control
-            </button>
-          </>
-        )}
-        <button
-          className={`nav-item ${activeTab === 'cicd' ? 'active' : ''}`}
-          aria-pressed={activeTab === 'cicd'}
-          onClick={() => setActiveTab('cicd')}
-        >
-          <GitBranch size={18} aria-hidden="true" />
-          CI/CD
-        </button>
+        {tabs.map(({ id, label, Icon }) => (
+          <button key={id} type="button" className="btn nav-item" aria-pressed={activeTab === id}
+            onClick={() => setActiveTab(id)}>
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </nav>
 
       {/* Main Content */}
       <main className="dashboard-content">
         {activeTab === 'overview' && (
-          <div className="overview-grid motion-enter">
+          <div className="overview-grid">
             {/* System Info */}
             <div className="card system-info">
-              <h3>System Information</h3>
+              <h2>System Information</h2>
               <div className="info-grid">
                 <div className="info-item">
-                  <Clock size={20} />
+                  <Clock size={20} aria-hidden="true" />
                   <div>
-                    <div className="info-label">Uptime</div>
-                    <div className="info-value">{formatUptime(metrics.uptime)}</div>
+                    <div className="data-label">Uptime</div>
+                    <div className="data-value info-value">{formatUptime(metrics.uptime)}</div>
                   </div>
                 </div>
                 <div className="info-item">
-                  <Cpu size={20} />
+                  <Cpu size={20} aria-hidden="true" />
                   <div>
-                    <div className="info-label">CPU Cores</div>
-                    <div className="info-value">{metrics.cpu.count}</div>
+                    <div className="data-label">CPU Cores</div>
+                    <div className="data-value info-value">{metrics.cpu.count}</div>
                   </div>
                 </div>
                 <div className="info-item">
-                  <Network size={20} />
+                  <Network size={20} aria-hidden="true" />
                   <div>
-                    <div className="info-label">Network RX</div>
-                    <div className="info-value">
+                    <div className="data-label">Network RX</div>
+                    <div className="data-value info-value">
                       {formatBytes(metrics.network.bytes_recv)} GB
                     </div>
                   </div>
                 </div>
                 <div className="info-item">
-                  <Network size={20} />
+                  <Network size={20} aria-hidden="true" />
                   <div>
-                    <div className="info-label">Network TX</div>
-                    <div className="info-value">
+                    <div className="data-label">Network TX</div>
+                    <div className="data-value info-value">
                       {formatBytes(metrics.network.bytes_sent)} GB
                     </div>
                   </div>
@@ -267,52 +238,49 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             </div>
 
             {/* CPU Section */}
-            <div className="card metric-section">
-              <h3 className="section-heading">
-                <button type="button" className="section-header"
+            <div className="card metric-section metric-section--cpu">
+              <h2 className="section-heading">
+                <button type="button" className="btn btn-ghost section-header"
                   aria-expanded={expandedSections.cpu} aria-controls="cpu-metrics"
                   onClick={() => toggleSection('cpu')}>
                   <span className="section-title"><Cpu size={20} aria-hidden="true" /> CPU Performance</span>
                   <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
                 </button>
-              </h3>
-              <div id="cpu-metrics" className="motion-reveal" hidden={!expandedSections.cpu}>
+              </h2>
+              <div id="cpu-metrics" className="metric-section-content" hidden={!expandedSections.cpu}>
                 <div className="metric-grid">
                   <div className="metric-card">
-                    <Thermometer size={24} className={`icon-${getTempStatus(metrics.cpu.temperature)}`} />
-                    <div className="metric-value">
+                    <div className={`metric-value data-value metric-value--${getTempStatus(metrics.cpu.temperature)}`}>
                       {metrics.cpu.temperature}
                       <span className="metric-unit">°C</span>
                     </div>
-                    <div className="metric-label">Temperature</div>
+                    <div className="metric-label data-label">CPU temp</div>
                   </div>
 
                   <div className="metric-card">
-                    <Gauge size={24} />
-                    <div className="metric-value">
+                    <div className="metric-value data-value">
                       {metrics.cpu.frequency}
                       <span className="metric-unit">MHz</span>
                     </div>
-                    <div className="metric-label">Frequency</div>
+                    <div className="metric-label data-label">Frequency</div>
                   </div>
 
                   <div className="metric-card">
-                    <Activity size={24} className={`icon-${getStatusColor(metrics.cpu.percent)}`} />
-                    <div className="metric-value">
+                    <div className={`metric-value data-value metric-value--${getStatusColor(metrics.cpu.percent)}`}>
                       {metrics.cpu.percent}
                       <span className="metric-unit">%</span>
                     </div>
-                    <div className="metric-label">Usage</div>
+                    <div className="metric-label data-label">Usage</div>
                   </div>
                 </div>
 
                 <div className="cores-grid">
                   {metrics.cpu.per_core.map((usage, index) => (
-                    <div key={`core-${index}`} className="core-item">
+                    <div key={`core-${index}`} className="core-item data-value">
                       <div className="core-label">Core {index}</div>
-                      <div className="progress-bar">
+                      <div className="meter" aria-hidden="true">
                         <div
-                          className="progress-fill motion-meter"
+                          className="meter-fill motion-meter"
                           style={{ '--meter-value': usage / 100 }}
                         ></div>
                       </div>
@@ -325,50 +293,48 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
 
             {/* Memory Section */}
             <div className="card metric-section">
-              <h3 className="section-heading">
-                <button type="button" className="section-header"
+              <h2 className="section-heading">
+                <button type="button" className="btn btn-ghost section-header"
                   aria-expanded={expandedSections.memory} aria-controls="memory-metrics"
                   onClick={() => toggleSection('memory')}>
                   <span className="section-title"><MemoryStick size={20} aria-hidden="true" /> Memory</span>
                   <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
                 </button>
-              </h3>
-              <div id="memory-metrics" className="motion-reveal" hidden={!expandedSections.memory}>
+              </h2>
+              <div id="memory-metrics" className="metric-section-content" hidden={!expandedSections.memory}>
                 <div className="metric-grid">
                   <div className="metric-card">
-                    <MemoryStick size={24} className={`icon-${getStatusColor(metrics.memory.percent)}`} />
-                    <div className="metric-value">
+                    <div className={`metric-value data-value metric-value--${getStatusColor(metrics.memory.percent)}`}>
                       {metrics.memory.percent}
                       <span className="metric-unit">%</span>
                     </div>
-                    <div className="metric-label">Used</div>
+                    <div className="metric-label data-label">Used</div>
                   </div>
 
                   <div className="metric-card">
-                    <div className="metric-value">
+                    <div className="metric-value data-value">
                       {formatBytes(metrics.memory.used)}
                       <span className="metric-unit">GB</span>
                     </div>
-                    <div className="metric-label">Used Memory</div>
+                    <div className="metric-label data-label">Used memory</div>
                   </div>
 
                   <div className="metric-card">
-                    <div className="metric-value">
+                    <div className="metric-value data-value">
                       {formatBytes(metrics.memory.total)}
                       <span className="metric-unit">GB</span>
                     </div>
-                    <div className="metric-label">Total Memory</div>
+                    <div className="metric-label data-label">Total memory</div>
                   </div>
                 </div>
 
-                <div className="progress-bar-large">
+                <div className="meter meter--summary" aria-hidden="true">
                   <div
-                    className="progress-fill motion-meter"
+                    className="meter-fill motion-meter"
                     style={{ '--meter-value': metrics.memory.percent / 100 }}
                   ></div>
                 </div>
-                <div className="progress-info">
-                  <span>{formatBytes(metrics.memory.used)} GB used</span>
+                <div className="progress-info data-value">
                   <span>{formatBytes(metrics.memory.available)} GB available</span>
                 </div>
               </div>
@@ -376,50 +342,48 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
 
             {/* Disk Section */}
             <div className="card metric-section">
-              <h3 className="section-heading">
-                <button type="button" className="section-header"
+              <h2 className="section-heading">
+                <button type="button" className="btn btn-ghost section-header"
                   aria-expanded={expandedSections.disk} aria-controls="disk-metrics"
                   onClick={() => toggleSection('disk')}>
                   <span className="section-title"><HardDrive size={20} aria-hidden="true" /> Disk Storage</span>
                   <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
                 </button>
-              </h3>
-              <div id="disk-metrics" className="motion-reveal" hidden={!expandedSections.disk}>
+              </h2>
+              <div id="disk-metrics" className="metric-section-content" hidden={!expandedSections.disk}>
                 <div className="metric-grid">
                   <div className="metric-card">
-                    <HardDrive size={24} className={`icon-${getStatusColor(metrics.disk.percent)}`} />
-                    <div className="metric-value">
+                    <div className={`metric-value data-value metric-value--${getStatusColor(metrics.disk.percent)}`}>
                       {metrics.disk.percent}
                       <span className="metric-unit">%</span>
                     </div>
-                    <div className="metric-label">Used</div>
+                    <div className="metric-label data-label">Used</div>
                   </div>
 
                   <div className="metric-card">
-                    <div className="metric-value">
+                    <div className="metric-value data-value">
                       {formatBytes(metrics.disk.used)}
                       <span className="metric-unit">GB</span>
                     </div>
-                    <div className="metric-label">Used Space</div>
+                    <div className="metric-label data-label">Used space</div>
                   </div>
 
                   <div className="metric-card">
-                    <div className="metric-value">
+                    <div className="metric-value data-value">
                       {formatBytes(metrics.disk.total)}
                       <span className="metric-unit">GB</span>
                     </div>
-                    <div className="metric-label">Total Space</div>
+                    <div className="metric-label data-label">Total space</div>
                   </div>
                 </div>
 
-                <div className="progress-bar-large">
+                <div className="meter meter--summary" aria-hidden="true">
                   <div
-                    className="progress-fill motion-meter"
+                    className="meter-fill motion-meter"
                     style={{ '--meter-value': metrics.disk.percent / 100 }}
                   ></div>
                 </div>
-                <div className="progress-info">
-                  <span>{formatBytes(metrics.disk.used)} GB used</span>
+                <div className="progress-info data-value">
                   <span>{formatBytes(metrics.disk.free)} GB free</span>
                 </div>
               </div>
@@ -427,23 +391,9 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
           </div>
         )}
 
-        {activeTab === 'charts' && (
-          <div className="charts-view motion-enter">
-            <SystemChart history={history} onTimeRangeChange={fetchHistory} />
-          </div>
-        )}
-
-        {activeTab === 'processes' && (
-          <div className="processes-view">
-            <ProcessList />
-          </div>
-        )}
-
-        {activeTab === 'control' && user.is_admin && hardwareControls && (
-          <div className="control-view">
-            <SystemControls />
-          </div>
-        )}
+        {activeTab === 'charts' && <SystemChart history={history} onTimeRangeChange={fetchHistory} />}
+        {activeTab === 'processes' && <ProcessList />}
+        {activeTab === 'control' && user.is_admin && hardwareControls && <SystemControls />}
         {activeTab === 'cicd' && <CicdDashboard isAdmin={user.is_admin} />}
       </main>
 
@@ -451,9 +401,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       <footer className="dashboard-footer">
         <div className="footer-content">
           <span>Raspy Monitor</span>
-          <span>•</span>
           <span>Last updated: {new Date(metrics.timestamp).toLocaleTimeString()}</span>
-          <span>•</span>
           <span className="text-accent">raspy.k1taru.space</span>
         </div>
       </footer>

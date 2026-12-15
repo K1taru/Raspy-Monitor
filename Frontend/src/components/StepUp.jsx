@@ -48,24 +48,24 @@ export default function StepUpProvider({ children }) {
   return (
     <Context.Provider value={confirm}>
       {children}
-      <dialog className="step-up-dialog" ref={dialog} aria-labelledby="step-up-title" aria-describedby="step-up-description" onCancel={(event) => {
+      <dialog className="dialog step-up-dialog" ref={dialog} aria-labelledby="step-up-title" aria-describedby="step-up-description" onCancel={(event) => {
         if (pending.current) event.preventDefault();
       }} onClose={() => { setAction(null); trigger.current?.focus(); }}>
         {action && (
           <form className="login-form" onSubmit={submit}>
-            <span className="step-up-kicker">IDENTITY CHECK</span>
+            <span className="step-up-kicker data-label">IDENTITY CHECK</span>
             <h2 id="step-up-title">{action.title}</h2>
             <p id="step-up-description">{action.description || 'Confirm this action with your current password.'}</p>
-            {error && <p className="error-message motion-enter" role="alert">{error}</p>}
-            <label>Current password <input name="password" type="password" autoComplete="current-password" autoFocus required /></label>
-            {action.requireTotp && <label>Fresh authenticator code <input name="totp" autoComplete="one-time-code"
+            {error && <p className="notice notice--error motion-enter" role="alert">{error}</p>}
+            <label>Current password <input className="field" name="password" type="password" autoComplete="current-password" autoFocus required /></label>
+            {action.requireTotp && <label>Fresh authenticator code <input className="field" name="totp" autoComplete="one-time-code"
               inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
               <span className="field-hint">Use a code you have not submitted before.</span></label>}
-            {action.newPassword && <label>New password <input name="new_password" type="password"
+            {action.newPassword && <label>New password <input className="field" name="new_password" type="password"
               autoComplete="new-password" minLength={15} maxLength={128} required />
               <span className="field-hint">Use 15–128 characters; spaces and passphrases are supported.</span></label>}
-            <div className="step-up-actions">
-              <button className="btn btn-secondary" type="button" disabled={busy}
+            <div className="dialog-actions">
+              <button className="btn" type="button" disabled={busy}
                 onClick={() => dialog.current.close()}>Cancel</button>
               <button className="btn btn-primary" disabled={busy}>
                 {busy ? <><Spinner />Verifying…</> : 'Confirm action'}

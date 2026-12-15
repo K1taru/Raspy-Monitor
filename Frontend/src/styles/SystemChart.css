@@ -1,121 +1,41 @@
-.chart-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.chart-header h2 {
-  margin: 0;
-}
-
-.chart-controls {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
 .time-range-selector {
-  display: flex;
-  gap: 0.5rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.25rem;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--bg-primary);
 }
 
-.time-range-selector button {
-  padding: 0.5rem 1rem;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  font-weight: 600;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: color var(--motion-interaction), background-color var(--motion-interaction), box-shadow var(--motion-interaction);
-}
-
-.time-range-selector button:hover {
-  color: var(--text-primary);
-  background: rgba(0, 255, 136, 0.1);
-}
-
-.time-range-selector button.active {
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  color: var(--bg-primary);
-  box-shadow: 0 2px 8px rgba(0, 255, 136, 0.3);
-}
-
-.metric-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.metric-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: border-color var(--motion-interaction), color var(--motion-interaction), box-shadow var(--motion-interaction);
-}
-
-.metric-toggle:hover {
-  border-color: var(--border-bright);
-  color: var(--text-primary);
-}
-
-.metric-toggle.active {
-  color: var(--text-primary);
-  box-shadow: 0 0 15px rgba(0, 255, 136, 0.2);
-}
+.time-range-selector .btn { min-inline-size: var(--control-height); }
+.metric-toggles { margin-block-end: var(--space-4); }
 
 .metric-indicator {
-  width: 12px;
-  height: 12px;
+  flex: none;
+  inline-size: var(--space-2);
+  aspect-ratio: 1;
   border-radius: 50%;
-  box-shadow: 0 0 8px currentColor;
+  background: var(--button-accent);
 }
 
 .chart-wrapper {
-  margin-top: 1rem;
+  display: grid;
+  place-items: stretch;
+  min-inline-size: 0;
+  block-size: clamp(15rem, 42vw, 26rem);
+  container-type: inline-size;
 }
+
+.chart-wrapper svg { font-size: var(--text-xs); }
+.chart-wrapper .recharts-cartesian-axis-tick-value { font-family: var(--font-mono); }
 
 .no-data {
-  padding: 3rem;
-  text-align: center;
+  display: grid;
+  place-content: center;
+  padding: var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
   color: var(--text-muted);
+  text-align: center;
 }
 
-.no-data p {
-  font-family: var(--font-mono);
-  font-size: 0.95rem;
-}
-
-@media (max-width: 768px) {
-  .chart-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .metric-toggles {
-    flex-direction: column;
-    width: 100%;
-  }
-
-  .metric-toggle {
-    width: 100%;
-  }
+@container (max-width: 24rem) {
+  .chart-wrapper .recharts-label { display: none; }
 }

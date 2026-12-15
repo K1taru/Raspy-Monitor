@@ -56,17 +56,17 @@ export default function CameraDialog({ token, onClose }) {
   }, [attempt, token]);
 
   return (
-    <dialog className="camera-dialog" ref={dialog} aria-labelledby="camera-title" onClose={onClose}>
-      <header className="camera-dialog-header">
+    <dialog className="dialog camera-dialog" ref={dialog} aria-labelledby="camera-title" onClose={onClose}>
+      <header className="panel-header">
         <h2 id="camera-title">View Server</h2>
-        <form method="dialog"><button className="btn btn-secondary" autoFocus>Close</button></form>
+        <form method="dialog"><button className="btn" autoFocus>Close</button></form>
       </header>
       <div className="camera-preview">
         {frame ? <img src={frame} alt="Live view from the server camera" /> : (
           <div className="camera-preview-status">
             {error ? <>
               <p role="alert">{error}</p>
-              <button className="btn btn-secondary" type="button" onClick={() => {
+              <button className="btn" type="button" onClick={() => {
                 setError('');
                 setAttempt((previous) => previous + 1);
               }}>Try again</button>

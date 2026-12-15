@@ -1,36 +1,39 @@
 # Raspy Monitor UI design
 
-The dashboard uses a dark cyberpunk-industrial style. Its visual hierarchy puts readings, status, and available actions ahead of decoration.
+Raspy Monitor uses dark slate surfaces, green for active or healthy states, cyan for information, amber for caution, and rose for danger. Readings, status, and available actions lead the interface.
 
-## Visual foundations
+## Design tokens
 
-- Use the surface, text, border, accent, glow, and shadow tokens in [App.css](Frontend/src/styles/App.css). Dark slate surfaces establish depth. Green and cyan accent the interface, amber signals caution, and red marks danger. Pair status colors with text or a labeled icon.
-- Keep the typography roles defined in the theme. Orbitron and Rajdhani are display choices, Inter is the body face, and JetBrains Mono and Fira Code support technical values. Use consistent units and stable alignment for changing readings.
-- Follow the existing card padding, grid gaps, border radii, and elevation in the nearest stylesheet. Use spacing to group related values and actions. Reuse Lucide icons and the shared button variants.
+[App.css](Frontend/src/styles/App.css) defines the tokens and shared components. Each feature stylesheet owns its layout.
 
-## Components and states
-
-- Follow the [dashboard](Frontend/src/pages/Dashboard.jsx) for cards, URL-selected sections, and expandable groups. Give focused and selected controls distinct indicators. Keep dense tables and charts usable at narrow widths, including contained scrolling where a table needs it.
-- Follow [SystemChart](Frontend/src/components/SystemChart.jsx) for time-range controls and polling charts. Label units and series clearly, make exact values discoverable, and provide a meaningful empty state. Keep frequently updated series readable without replaying entry animations.
-- Follow [Login](Frontend/src/pages/Login.jsx) for credential inputs and OTP entry. Preserve visible labels, paste support, keyboard navigation, and feedback that tells users how to recover. Reserve space for loading and errors where it keeps controls from moving.
-- Follow [StepUp](Frontend/src/components/StepUp.jsx) and [CameraDialog](Frontend/src/components/CameraDialog.jsx) for native dialogs. Give dialogs an accessible name and a visible dismiss action. Check initial focus, Escape, and focus return. Separate high-impact actions such as reboot from routine controls.
-- Use [LoadingStatus](Frontend/src/components/LoadingStatus.jsx) for labeled loading feedback. Distinguish pending, empty, error, and unavailable states. Disable duplicate submissions while a request is pending and show an available recovery action after failure.
-
-## Responsive and accessible behavior
-
-The [dashboard stylesheet](Frontend/src/styles/Dashboard.css) stacks key grids on smaller screens. [Login.css](Frontend/src/styles/Login.css) switches to a compact single-column layout and preserves all six OTP fields. Shared confirmation actions stack on small screens.
-
-When extending a surface, check narrow and wide layouts, long labels, zoom, and touch. Keep focus visible and unobscured, give icon-only controls accessible names, and use native controls with accurate selected, expanded, and disabled states. Aim for at least 4.5:1 contrast for normal text on its actual background and verify important status cues without color.
-
-## Motion and transitions
-
-[Motion.css](Frontend/src/styles/Motion.css) defines these shared defaults.
-
-| Use | Existing timing |
+| Role | Convention |
 | --- | --- |
-| Interaction feedback | `--motion-interaction` at 140ms with `ease` |
-| State changes such as chevron rotation | `--motion-state` at 180ms with `ease-in-out` |
-| Meter values | `--motion-value` at 240ms with `ease-in-out` |
-| Surface and page entry | 180ms for surfaces and 240ms for pages with `--motion-enter-ease` |
+| Typography | System sans for headings, labels, and controls. System monospace with tabular numerals for readings, timestamps, and release identifiers. Use the 12, 14, 16, 18, and 20px steps for supporting text, body text, and panel headings. Page titles and the sign-in display headline scale within their own ranges. |
+| Spacing | A 4px base rhythm. Use 8px for closely related controls, 12–16px within sections, and the fluid panel and layout gaps between groups. |
+| Surfaces | Share the 8px control radius and 12px panel radius. Use borders to distinguish panels and reserve elevation for menus and dialogs. |
+| Color | Use text and surface tokens for the default state. Pair semantic color with a label, value, or meaningful selected state. Use the common focus outline and verify its visibility against the surrounding surface. |
+| Controls | Use `.btn` with primary, ghost, danger, and choice variants as needed. Choice controls use `aria-pressed`, and project tabs use `aria-selected`. Use `.field` for text fields and `.range` for native sliders. Keep common controls at least 44px tall. |
+| Feedback | Use `.notice` for inline feedback, `.badge` for short statuses, and [LoadingStatus](Frontend/src/components/LoadingStatus.jsx) for labeled loading feedback. Keep the feedback visible under reduced motion. |
 
-Use motion where it clarifies feedback, state, or a change of context. Keep keyboard navigation and repeated interactions immediate. Use property-specific CSS transitions for changes that can reverse or retarget, and prefer transform and opacity for movement and fading. Keep input responsive during transitions and make the final state independent of animation events. With reduced motion enabled, the shared stylesheet removes entrance animations and spinner rotation and sets transition durations to zero. Preserve visible status text and check both motion preferences when changing an interaction. See [browser verification](docs/testing.md).
+## Layout and interaction
+
+- [Dashboard](Frontend/src/styles/Dashboard.css) shares a centered 88rem container and fluid gutters across the header, navigation, content, and footer. Navigation wraps as needed so each section stays visible. The overview reflows from one column to two at 48rem and three at 76rem. The desktop gives CPU readings and core meters a wider column.
+- [Charts](Frontend/src/styles/SystemChart.css) scale the plot height between 15rem and 26rem. Metric buttons serve as the legend and retain the units when narrow charts hide the longer axis titles. [Processes](Frontend/src/styles/ProcessList.css) wraps filters and keeps horizontal table scrolling inside a keyboard-focusable region.
+- [Sign-in](Frontend/src/styles/Login.css) uses one centered form below 56rem and adds the product introduction on wider layouts. OTP entry preserves all six fields at narrow widths and supports paste and keyboard editing.
+- [StepUp](Frontend/src/components/StepUp.jsx) and [CameraDialog](Frontend/src/components/CameraDialog.jsx) use the shared native dialog surface. Confirmation actions stack below 30rem. The camera preview reserves a 4:3 area with a viewport-relative height limit. Check initial focus, Escape, visible dismiss controls, and focus return.
+- [Hardware controls](Frontend/src/styles/SystemControls.css) and the [fan curve](Frontend/src/styles/FanCurve.css) use labeled native ranges and visible row actions. The [CI/CD board](Frontend/src/styles/CicdDashboard.css) places live Pi status beside activity at 56rem and adapts activity rows to the width of their panel.
+
+## Motion
+
+[Motion.css](Frontend/src/styles/Motion.css) owns timing and easing. Use property-specific transitions for feedback or updates that can be interrupted. Keep tab switches, section disclosure, and live chart refreshes immediate.
+
+| Use | Timing |
+| --- | --- |
+| Hover and color feedback | 140ms with standard ease |
+| Pointer press | 140ms with ease-out and a subtle scale |
+| Chevron state | 180ms with ease-out and immediate updates for keyboard focus |
+| Live meters | 240ms with ease-in-out using a left-anchored transform |
+| Sign-in stage and feedback entry | 180ms opacity fade |
+| Dialog entry | 220ms opacity and a gentle scale from the center |
+
+Reduced motion removes entry, press scaling, and spinner rotation and makes state changes immediate. Verify narrow and wide layouts, long labels, text scaling, keyboard navigation, and reduced motion. See the [browser verification guide](docs/testing.md).

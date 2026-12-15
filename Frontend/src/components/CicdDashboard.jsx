@@ -33,13 +33,14 @@ const STATUS_LABELS = {
 
 function Status({ value }) {
   const key = value || 'unknown';
-  let tone = 'neutral';
+  let tone = '';
   if (['success', 'healthy', 'ready', 'active'].includes(key)) tone = 'good';
-  if (['failure', 'failed', 'error', 'rollback-failed', 'not-rolled-back', 'not_ready', 'timed_out'].includes(key)) tone = 'bad';
-  if (['in_progress', 'queued', 'pending', 'activating', 'rolled-back'].includes(key)) tone = 'attention';
-  return <span className={`cicd-status cicd-status--${tone}`}>
-    {Object.hasOwn(STATUS_LABELS, key) ? STATUS_LABELS[key] : key.replace(/[-_]/g, ' ')}
-  </span>;
+  if (['failure', 'failed', 'error', 'rollback-failed', 'not-rolled-back', 'not_ready', 'timed_out'].includes(key)) tone = 'danger';
+  if (['in_progress', 'queued', 'pending', 'activating', 'rolled-back'].includes(key)) tone = 'warning';
+  const label = Object.hasOwn(STATUS_LABELS, key)
+    ? STATUS_LABELS[key]
+    : key.replace(/[-_]/g, ' ').replace(/^./, first => first.toUpperCase());
+  return <span className={tone ? `badge badge--${tone}` : 'badge'}>{label}</span>;
 }
 
 function Revision({ sha, repoUrl, subject }) {
@@ -76,7 +77,7 @@ function SourceNote({ source, now }) {
 
 function GithubLink({ repoUrl, path, children }) {
   return <a className="cicd-link" href={`${repoUrl}/${path}`}>
-    {children}<ArrowUpRight size={15} aria-hidden="true" />
+    {children}<ArrowUpRight size={16} aria-hidden="true" />
   </a>;
 }
 
@@ -102,9 +103,9 @@ function PiStatus({ pi, repoUrl, releaseTitles, now }) {
         <div><dt>Pull timer</dt><dd><Status value={pi.timer?.state} />
           {pi.timer?.enabled && <small>{pi.timer.enabled}</small>}</dd></div>
       </dl>
-      {pi.pending && <p className="cicd-notice">The deployer has a pending activation or recovery.</p>}
+      {pi.pending && <p className="notice cicd-notice">The deployer has a pending activation or recovery.</p>}
       {pi.running_sha && pi.current_sha && pi.current_sha !== pi.running_sha &&
-        <p className="cicd-notice">The selected release differs from the release serving this dashboard.</p>}
+        <p className="notice cicd-notice">The selected release differs from the release serving this dashboard.</p>}
       <footer className="cicd-panel-footer">
         <p className="cicd-muted">Observed <Time value={pi.checked_at} now={now} /></p>
       </footer>
@@ -221,11 +222,11 @@ export default function CicdDashboard({ isAdmin }) {
   const tabStop = projectNames.includes(focusedProject) ? focusedProject : project;
 
   return (
-    <section className="cicd-dashboard motion-enter" aria-labelledby="cicd-title">
-      <header className="cicd-header">
+    <section className="cicd-dashboard" aria-labelledby="cicd-title">
+      <header className="panel-header">
         <h2 id="cicd-title">CI/CD</h2>
         {isAdmin && snapshot?.allow_pull && (
-          <button className="btn btn-secondary cicd-check" type="button"
+          <button className="btn" type="button"
             disabled={Boolean(checkingProject) || connectionError || !pi.pull?.available || ['active', 'activating'].includes(pi.pull.state)}
             onClick={checkForRelease}>
             {checking ? <><Spinner /> Checking for release…</> : <><Play size={16} aria-hidden="true" /> Check for release</>}
@@ -233,13 +234,13 @@ export default function CicdDashboard({ isAdmin }) {
         )}
       </header>
 
-      <div className="cicd-projects">
-        <p id={`${tabId}-label`}>Projects</p>
-        <div className="cicd-project-tabs" role="tablist" aria-labelledby={`${tabId}-label`}
+      <div className="card cicd-projects">
+        <p className="data-label" id={`${tabId}-label`}>Projects</p>
+        <div className="cicd-project-tabs control-group" role="tablist" aria-labelledby={`${tabId}-label`}
           onKeyDown={moveTabFocus} onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setFocusedProject(null);
           }}>
-          {projectNames.map(name => <button key={name} type="button" role="tab"
+          {projectNames.map(name => <button key={name} type="button" role="tab" className="btn btn-choice"
             id={`${tabId}-${name}`} aria-controls={`${tabId}-panel`} aria-selected={name === project}
             tabIndex={name === tabStop ? 0 : -1}
             onFocus={() => setFocusedProject(name)} onClick={() => selectProject(name)}>
@@ -252,20 +253,20 @@ export default function CicdDashboard({ isAdmin }) {
       <div className="cicd-project-panel" role="tabpanel" id={`${tabId}-panel`}
         aria-labelledby={`${tabId}-${project}`} tabIndex={0}>
         <div role="status">
-          {connectionError ? <p className="cicd-notice">Pipeline status request failed. {snapshot ? 'Showing the last snapshot. ' : ''}Retrying…</p>
-            : message && <p className="cicd-notice">{message}</p>}
+          {connectionError ? <p className="notice cicd-notice">Pipeline status request failed. {snapshot ? 'Showing the last snapshot. ' : ''}Retrying…</p>
+            : message && <p className="notice cicd-notice">{message}</p>}
           {!snapshot && !connectionError && <p className="loading-status"><Spinner />Loading pipeline status…</p>}
         </div>
 
         {snapshot && <div className="cicd-board">
-          <section className="cicd-panel" aria-labelledby="cicd-pi">
-            <h3 id="cicd-pi"><Server size={19} aria-hidden="true" /> Live on the Pi</h3>
+          <section className="card cicd-panel" aria-labelledby="cicd-pi">
+            <h3 id="cicd-pi"><Server size={20} aria-hidden="true" /> Live on the Pi</h3>
             <PiStatus pi={pi} repoUrl={repoUrl} releaseTitles={snapshot.github?.release_titles} now={now} />
           </section>
 
-          <div className="cicd-panel cicd-activity">
+          <div className="card cicd-panel cicd-activity">
             <section aria-labelledby="cicd-ci">
-              <h3 id="cicd-ci"><GitBranch size={19} aria-hidden="true" /> GitHub Actions</h3>
+              <h3 id="cicd-ci"><GitBranch size={20} aria-hidden="true" /> GitHub Actions</h3>
               {ci && <>
                 <dl className="cicd-branch-facts">
                   <div><dt>Current main</dt><dd><Revision repoUrl={repoUrl} sha={ci.main_sha} /></dd></div>
@@ -291,7 +292,7 @@ export default function CicdDashboard({ isAdmin }) {
             </section>
 
             <section aria-labelledby="cicd-events">
-              <h3 id="cicd-events"><History size={19} aria-hidden="true" /> Recent Pi deploy attempts</h3>
+              <h3 id="cicd-events"><History size={20} aria-hidden="true" /> Recent Pi deploy attempts</h3>
               {!pi.events?.length ? <p className="cicd-empty cicd-muted">No local deploy events available.</p> : (
                 <ul className="cicd-list">
                   {pi.events.map((entry, index) => <ActivityRow key={`${entry.time}-${index}`} repoUrl={repoUrl}
@@ -304,7 +305,7 @@ export default function CicdDashboard({ isAdmin }) {
             </section>
 
             <section aria-labelledby="cicd-reported">
-              <h3 id="cicd-reported"><Cloud size={19} aria-hidden="true" /> Reported to GitHub</h3>
+              <h3 id="cicd-reported"><Cloud size={20} aria-hidden="true" /> Reported to GitHub</h3>
               {reported?.data && (reported.data.deployments.length ? (
                 <ul className="cicd-list">
                   {reported.data.deployments.map(item => <ActivityRow key={item.id} repoUrl={repoUrl} sha={item.sha}
