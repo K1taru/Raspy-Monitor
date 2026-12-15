@@ -16,3 +16,5 @@ Run commands from the repository root. Start with the [local setup guide](../set
 ## Hosted release checks
 
 [The release workflow](../.github/workflows/release.yml) runs [pi-ci.sh](../scripts/pi-ci.sh) on ARM64 with Node.js, Python, Redis, `age`, Playwright Chromium, and `pip-audit`. It tests and builds the browser app, prepares hash-locked wheels, runs the backend, browser, and restore checks, and audits dependencies. Use the [deployment guide](deployment.md) for artifact eligibility and use the [ASVS matrix](../setup/ASVS-5.0.0.csv) to locate security evidence and host-only checks.
+
+The npm gate includes development dependencies and fails on low-severity or higher advisories. Jest currently needs the patched `glob` and `test-exclude`'s `minimatch` versions pinned in [package.json](../Frontend/package.json). Remove an override when its parent dependency resolves to an audited version on its own. Check the workflow's security evidence artifact for `npm-audit.json` when the gate fails.

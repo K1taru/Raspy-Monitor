@@ -18,7 +18,10 @@ report.joinpath('build.json').write_text(json.dumps({
 PY
 status=0
 pip-audit --require-hashes -r Backend/requirements.txt --format json --output "$report/python-audit.json" || status=1
-npm audit --prefix Frontend --audit-level low --json > "$report/npm-audit.json" || status=1
+if ! npm audit --prefix Frontend --audit-level low --json > "$report/npm-audit.json"; then
+  echo 'npm audit failed. See npm-audit.json in the security evidence artifact.' >&2
+  status=1
+fi
 npm ls --prefix Frontend --all --json > "$report/npm-inventory.json" || status=1
 .venv/bin/python -m pip list --format=json > "$report/python-inventory.json" || status=1
 if [[ -d wheelhouse ]]; then
