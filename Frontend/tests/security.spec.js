@@ -6,6 +6,7 @@ test.use({ timezoneId: 'Asia/Manila' });
 test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', { tag: '@desktop' }, async ({ page, context }, testInfo) => {
   test.setTimeout(90_000);
   const username = `browser-test-${testInfo.project.name}`;
+  await context.setExtraHTTPHeaders({ 'X-Raspy-Fixture-Browser': testInfo.project.name });
   const violations = [];
   let refreshes = 0;
   context.on('request', (request) => {

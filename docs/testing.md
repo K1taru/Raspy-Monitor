@@ -15,7 +15,7 @@ Run commands from the repository root. Start with the [local setup guide](../set
 
 ## Browser coverage
 
-[Playwright](../Frontend/playwright.config.js) runs each desktop flow on Chromium, Firefox, and WebKit. The HTTPS suite covers enrollment, polling, charts, hardware controls, camera confirmation, cross-tab refresh, and session revocation. The [responsive suite](../Frontend/tests/responsive.spec.js) checks touch at 320px, tablet and short landscape layouts, table scrolling, dialog focus and reduced motion, and keyboard disclosure across both dashboard grid breakpoints.
+[Playwright](../Frontend/playwright.config.js) runs each desktop flow on Chromium, Firefox, and WebKit. The HTTPS suite covers enrollment, polling, charts, hardware controls, camera confirmation, cross-tab refresh, and session revocation. Its loopback tunnel assigns each browser project a distinct test client IP so each exercises the production rate limits independently. The [responsive suite](../Frontend/tests/responsive.spec.js) checks touch at 320px, tablet and short landscape layouts, table scrolling, dialog focus and reduced motion, and keyboard disclosure across both dashboard grid breakpoints.
 
 To run focused checks locally, pass Playwright options after `--`, for example `npm run test:e2e --prefix Frontend -- --project webkit --grep @responsive`. Run discovery with `Frontend/node_modules/.bin/playwright test --config Frontend/playwright.config.js --list`. Failed cases leave screenshots and traces in `Frontend/test-results` by default. Use the locked Playwright CLI's `show-trace` command to open a trace.
 
