@@ -1,0 +1,151 @@
+import { expect, test } from '@playwright/test';
+
+const timestamp = '2026-01-01T00:00:00Z';
+const longProcessName = 'raspy-monitor-background-metrics-collector.service';
+const metrics = {
+  timestamp,
+  uptime: 7920,
+  cpu: { count: 4, temperature: 51.4, percent: 24, frequency: 1500, per_core: [20, 30, 26, 20] },
+  memory: { percent: 51, used: 4294967296, total: 8589934592, available: 4294967296 },
+  disk: { percent: 80.5, used: 138201072599, total: 171798691840, free: 33597619241 },
+  network: { bytes_recv: 139000000000, bytes_sent: 1300000000 },
+};
+
+test.beforeEach(async ({ page }) => {
+  // Exercise the production build with deterministic, disposable display data.
+  await page.route('**/auth/verify', route => route.fulfill({
+    json: { user: { username: 'responsive-monitor-administrator', is_admin: true } },
+  }));
+  await page.route('**/capabilities', route => route.fulfill({ json: { hardware_controls: false } }));
+  await page.route('**/metrics/current', route => route.fulfill({ json: metrics }));
+  await page.route('**/metrics/history?*', route => route.fulfill({
+    json: [
+      { timestamp, cpu_temp: 51.4, cpu_percent: 24, ram_percent: 51, disk_percent: 80.5 },
+      { timestamp: '2026-01-01T00:01:00Z', cpu_temp: 49, cpu_percent: 22, ram_percent: 53, disk_percent: 80.5 },
+    ],
+  }));
+  await page.route('**/processes', route => route.fulfill({
+    json: [
+      { pid: 217, name: longProcessName, cpu: 30, memory: 1.2, memory_mb: 100 },
+      { pid: 421, name: 'rpicam-vid', cpu: 8, memory: 15.2, memory_mb: 1245 },
+    ],
+  }));
+});
+
+function navButton(page, name) {
+  return page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('button', { name, exact: true });
+}
+
+async function expectPageFits(page, width) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth
+  )).toBeLessThanOrEqual(1);
+}
+
+test.describe('Touch layouts', { tag: '@responsive' }, () => {
+  test.use({
+    hasTouch: true,
+    isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+  });
+
+  test('320px phone filters processes and reaches the last column', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto('/?tab=processes');
+    await expect(navButton(page, 'Processes')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Running Processes' })).toBeVisible();
+    await expectPageFits(page, 320);
+
+    const table = page.getByRole('region', { name: 'Process table' });
+    const rows = table.getByRole('row');
+    await expect(rows.nth(1)).toContainText(longProcessName);
+    await page.getByRole('button', { name: 'Sort by Used Memory' }).tap();
+    await expect(rows.nth(1)).toContainText('rpicam-vid');
+    const search = page.getByRole('searchbox', { name: 'Search processes' });
+    await search.tap();
+    await search.fill('collector');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText(longProcessName);
+
+    const status = rows.nth(1).getByRole('cell', { name: 'Running' });
+    await expect(status).not.toBeInViewport();
+    const tableScroll = await table.evaluate(el => {
+      el.scrollLeft = el.scrollWidth;
+      return el.scrollLeft;
+    });
+    expect(tableScroll).toBeGreaterThan(0);
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await expectPageFits(page, 320);
+  });
+
+  test('tablet changes the history range and visible metrics by touch', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+    await navButton(page, 'Charts').tap();
+    await expect(page.getByRole('heading', { name: 'System Performance History' })).toBeVisible();
+    await expect(page).toHaveURL(/\?tab=charts$/);
+    const range = page.getByRole('button', { name: '6 hours' });
+    const history = page.waitForResponse(response => new URL(response.url()).searchParams.get('hours') === '6');
+    await range.tap();
+    expect((await history).ok()).toBe(true);
+    await expect(range).toHaveAttribute('aria-pressed', 'true');
+    const ram = page.getByRole('button', { name: 'RAM Usage (%)' });
+    await ram.tap();
+    await expect(ram).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('application', { name: 'System readings by time' })).toBeInViewport();
+    await expectPageFits(page, 768);
+  });
+
+  test('short landscape keeps camera confirmation reachable and returns focus', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    const account = page.getByLabel('Account menu');
+    await account.tap();
+    await page.getByRole('button', { name: 'View Server' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'View Server' });
+    await expect(dialog.getByLabel('Current password')).toBeFocused();
+    await expect(dialog).toHaveCSS('animation-name', 'none');
+    const confirm = dialog.getByRole('button', { name: 'Confirm action' });
+    await confirm.tap({ trial: true });
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await expectPageFits(page, 844);
+
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(account).toBeFocused();
+  });
+});
+
+test('overview reflows across both breakpoints and preserves disclosure state', { tag: '@responsive' }, async ({ page }) => {
+  await page.goto('/');
+  const cpu = page.getByRole('button', { name: 'CPU Performance' });
+  const memory = page.getByRole('button', { name: 'Memory', exact: true });
+  const disk = page.getByRole('button', { name: 'Disk Storage' });
+  await cpu.press('Enter');
+  await expect(cpu).toHaveAttribute('aria-expanded', 'false');
+  await expect(cpu).toHaveCSS('outline-style', 'solid');
+
+  for (const [width, columns] of [[767, 1], [768, 2], [769, 2], [1215, 2], [1216, 3], [1217, 3], [767, 1]]) {
+    await test.step(`${width}px, ${columns} columns`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await expectPageFits(page, width);
+      await expect(cpu).toHaveAttribute('aria-expanded', 'false');
+
+      const [cpuBox, memoryBox, diskBox] = await Promise.all([cpu.boundingBox(), memory.boundingBox(), disk.boundingBox()]);
+      if (columns === 3) {
+        expect(cpuBox.y).toBeCloseTo(memoryBox.y);
+        expect(memoryBox.y).toBeCloseTo(diskBox.y);
+        expect(cpuBox.x).toBeLessThan(memoryBox.x);
+      } else {
+        expect(cpuBox.y).toBeLessThan(memoryBox.y);
+        if (columns === 2) expect(memoryBox.y).toBeCloseTo(diskBox.y);
+        if (columns === 1) expect(memoryBox.y).toBeLessThan(diskBox.y);
+      }
+    });
+  }
+  await cpu.press('Space');
+  await expect(cpu).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Core 0', { exact: true })).toBeVisible();
+});

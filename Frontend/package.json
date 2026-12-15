@@ -20,6 +20,7 @@
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test:e2e": "cd .. && bash setup/verify-browser.sh",
     "build": "vite build",
     "preview": "vite preview"
   },

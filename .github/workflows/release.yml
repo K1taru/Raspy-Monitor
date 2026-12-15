@@ -13,7 +13,7 @@ jobs:
   test:
     name: Hosted tests and build
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -33,6 +33,16 @@ jobs:
         env:
           RASPY_INSTALL_TEST_BROWSER: '1'
         run: bash scripts/pi-ci.sh
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: raspy-monitor-browser-failures-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/test-results/**/*.png
+            ${{ runner.temp }}/test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload tested release
         if: github.event_name == 'push'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

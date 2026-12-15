@@ -25,7 +25,7 @@ Keep collection cadence, browser polling, and history retention separate. If a m
 
 ## Testing and Verification
 
-Use the [HTTPS browser test](../../Frontend/tests/security.spec.js) for authenticated polling and charts. For process changes, check sorting, filtering, and empty results locally. For history changes, check UTC ordering and each supported range using the [local development setup](../../setup/SETUP.md).
+Use the [HTTPS browser test](../../Frontend/tests/security.spec.js) for authenticated polling and charts and the [responsive browser tests](../../Frontend/tests/responsive.spec.js) for chart selection, table sorting and filtering, and dashboard breakpoints. For history data changes, check UTC ordering and each supported range using the [local development setup](../../setup/SETUP.md).
 
 ## Related Documentation
 

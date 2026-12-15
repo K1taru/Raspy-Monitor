@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process';
 
 test.use({ timezoneId: 'Asia/Manila' });
 
-test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', async ({ page, context }) => {
+test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocation', { tag: '@desktop' }, async ({ page, context }, testInfo) => {
   test.setTimeout(90_000);
-  const origin = process.env.PUBLIC_ORIGIN;
+  const username = `browser-test-${testInfo.project.name}`;
   const violations = [];
   let refreshes = 0;
   context.on('request', (request) => {
@@ -17,11 +17,11 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
       window.raspyCspViolations.push(event.violatedDirective);
     });
   });
-  await page.goto(origin);
-  await page.getByLabel('Username').fill('browser-test');
+  await page.goto('/');
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill('Browser fixture sample passphrase');
   await page.getByRole('button', { name: 'Continue securely' }).click();
-  await page.getByLabel('Activation code').fill('browser-fixture-activation');
+  await page.getByLabel('Activation code').fill(`browser-fixture-activation-${testInfo.project.name}`);
   await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page.getByAltText('Authenticator setup QR code')).toBeVisible();
   const seed = await page.locator('code').innerText();
@@ -32,7 +32,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   const historyResponse = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/metrics/history' && response.ok());
   await page.getByLabel('Authenticator code, digit 1').fill(initialCode);
-  await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
+  await expect(page.getByText(username, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'CI/CD', exact: true }).click();
   await expect(page.getByText('Pi deployment state is available when Raspy Monitor runs from an installed release.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open GitHub Actions' })).toBeVisible();
@@ -55,11 +55,12 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
     new URL(response.url()).pathname === '/system/fan' && response.request().method() === 'POST');
   const speedSlider = page.locator('.fan-slider');
   await expect(speedSlider).toBeEnabled();
+  const speed = Number(await speedSlider.inputValue()) + 1;
   await speedSlider.press('ArrowRight');
   await page.getByRole('button', { name: 'Apply fan speed' }).click();
   const speedResponse = await speedRequest;
   expect(speedResponse.ok()).toBe(true);
-  expect(speedResponse.request().postDataJSON()).toEqual({ speed: 51 });
+  expect(speedResponse.request().postDataJSON()).toEqual({ speed });
   await page.getByRole('button', { name: 'Save Curve' }).click();
   await expect(page.getByText('Fan curve saved')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -110,12 +111,12 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
 
   violations.push(...await page.evaluate(() => window.raspyCspViolations));
   const tab = await context.newPage();
-  await tab.goto(origin);
-  await expect(tab.getByText('browser-test', { exact: true })).toBeVisible();
+  await tab.goto('/');
+  await expect(tab.getByText(username, { exact: true })).toBeVisible();
   await context.clearCookies({ name: '__Host-raspy-access' });
   await Promise.all([page.reload(), tab.reload()]);
-  await expect(page.getByText('browser-test', { exact: true })).toBeVisible();
-  await expect(tab.getByText('browser-test', { exact: true })).toBeVisible();
+  await expect(page.getByText(username, { exact: true })).toBeVisible();
+  await expect(tab.getByText(username, { exact: true })).toBeVisible();
   expect(refreshes).toBe(1);
   violations.push(...await page.evaluate(() => window.raspyCspViolations));
   violations.push(...await tab.evaluate(() => window.raspyCspViolations));

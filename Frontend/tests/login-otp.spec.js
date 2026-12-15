@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('six code boxes auto-submit once, clear on failure, and accept pasted codes', async ({ page }) => {
+test('six code boxes auto-submit once, clear on failure, and accept pasted codes', { tag: '@desktop' }, async ({ page }) => {
   const codes = [];
   let finishVerification;
   const pendingVerification = new Promise(resolve => { finishVerification = resolve; });
@@ -16,7 +16,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
     }
     return route.fulfill({ status: 401, json: {} });
   });
-  await page.goto(process.env.OTP_TEST_ORIGIN || 'http://127.0.0.1:3000');
+  await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test-password');
   await page.getByRole('button', { name: 'Continue securely' }).click();
@@ -38,9 +38,10 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   await expect(boxes.nth(0)).toHaveValue('');
   await expect(boxes.nth(0)).toBeFocused();
   await boxes.nth(0).evaluate(input => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text', '654 321');
-    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    // Exercise the paste handler independently of OS clipboard permissions.
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => '654 321' } });
+    input.dispatchEvent(paste);
   });
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(boxes.nth(0)).toHaveValue('');
@@ -51,7 +52,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   await expect(page.getByLabel('Username')).toBeFocused();
 });
 
-test('enrollment waits for a complete password before verifying the code', async ({ page }) => {
+test('enrollment waits for a complete password before verifying the code', { tag: '@desktop' }, async ({ page }) => {
   const submissions = [];
   await page.route('**/auth/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -64,7 +65,7 @@ test('enrollment waits for a complete password before verifying the code', async
     }
     return route.fulfill({ status: 401, json: {} });
   });
-  await page.goto(process.env.OTP_TEST_ORIGIN || 'http://127.0.0.1:3000');
+  await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test');
   await page.getByRole('button', { name: 'Continue securely' }).click();
@@ -81,7 +82,7 @@ test('enrollment waits for a complete password before verifying the code', async
 });
 
 
-test('editing, small screens, reduced motion, and expired challenges', async ({ page }, testInfo) => {
+test('editing, small screens, reduced motion, and expired challenges', { tag: '@desktop' }, async ({ page }, testInfo) => {
   const codes = [];
   await page.route('**/auth/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -93,7 +94,7 @@ test('editing, small screens, reduced motion, and expired challenges', async ({ 
     }
     return route.fulfill({ status: 401, json: {} });
   });
-  await page.goto(process.env.OTP_TEST_ORIGIN || 'http://127.0.0.1:3000');
+  await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test');
   await page.getByRole('button', { name: 'Continue securely' }).click();
