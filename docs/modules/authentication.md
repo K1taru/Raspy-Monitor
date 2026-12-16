@@ -14,6 +14,8 @@ Authentication covers account provisioning, enrollment, password and TOTP sign-i
 
 The operator provisions an account and the user enrolls a TOTP factor. Login verifies the password, then verifies a TOTP challenge before issuing cookies. The HttpOnly access cookie maps to a revocable SQLite session. Redis supports login throttling in production. The [browser API client](../../Frontend/src/api.js) coordinates refresh across supported same-origin tabs and uses the current CSRF token for protected writes. It refreshes before a write and submits the write once.
 
+In the account menu’s Change password dialog, users enter the new password twice. The browser checks that the entries match before submitting the current and new passwords. The confirmation stays in the form.
+
 ## Rules and Constraints
 
 | Action | Required confirmation |
@@ -33,7 +35,7 @@ Preserve origin checks, role checks, CSRF validation, login throttling, and sess
 
 ## Testing and Verification
 
-Check [auth regressions](../../tests/test_security.py), [session client tests](../../Frontend/tests/api.test.js), [OTP browser tests](../../Frontend/tests/login-otp.spec.js), and the [HTTPS session browser test](../../Frontend/tests/security.spec.js). Use the [testing guide](../testing.md) for fixture commands.
+Check [auth regressions](../../tests/test_security.py), [session client tests](../../Frontend/tests/api.test.js), [OTP browser tests](../../Frontend/tests/login-otp.spec.js), and the [HTTPS session browser test](../../Frontend/tests/security.spec.js). The [responsive browser suite](../../Frontend/tests/responsive.spec.js) checks password visibility and confirmation at 320px. Use the [testing guide](../testing.md) for fixture commands.
 
 ## Related Documentation
 

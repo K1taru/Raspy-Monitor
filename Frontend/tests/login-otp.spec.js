@@ -22,6 +22,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   await page.getByRole('button', { name: 'Continue securely' }).click();
   const boxes = page.locator('.otp-boxes input');
   await expect(boxes).toHaveCount(6);
+  expect(await boxes.evaluateAll(inputs => inputs.every(input => !input.placeholder))).toBe(true);
   await page.keyboard.type('01234');
   expect(codes).toEqual([]);
   await page.keyboard.type('5');

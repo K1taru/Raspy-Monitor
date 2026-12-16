@@ -44,6 +44,51 @@ async function expectPageFits(page, width) {
   )).toBeLessThanOrEqual(1);
 }
 
+test('change password checks confirmation and can reveal both new entries', { tag: '@responsive' }, async ({ page, context, baseURL }) => {
+  const submissions = [];
+  const currentPassword = 'Current fixture passphrase';
+  const nextPassword = 'A new fixture passphrase';
+  await context.addCookies([{ url: baseURL, name: 'raspy-csrf', value: 'fixture-token' }]);
+  await page.route('**/auth/change-password', route => {
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { message: 'Password changed. Sign in again.' } });
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  await page.getByLabel('Account menu').click();
+  await page.getByRole('button', { name: 'Change password' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Change password' });
+  const current = dialog.getByLabel('Current password');
+  const password = dialog.getByLabel('New password', { exact: true });
+  const confirmation = dialog.getByLabel('Confirm new password');
+  await expect(current).toBeFocused();
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(confirmation).toHaveAttribute('type', 'password');
+  await current.fill(currentPassword);
+  await password.fill(nextPassword);
+  await confirmation.fill('A different fixture passphrase');
+  await dialog.getByRole('button', { name: 'Show password' }).press('Enter');
+  await expect(current).toHaveAttribute('type', 'password');
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(confirmation).toHaveAttribute('type', 'text');
+  await expect(password).toHaveValue(nextPassword);
+  await dialog.getByRole('button', { name: 'Hide password' }).click();
+  await expect(confirmation).toHaveAttribute('type', 'password');
+  await expectPageFits(page, 320);
+
+  await dialog.getByRole('button', { name: 'Confirm action' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Passwords do not match.');
+  await expect(confirmation).toBeFocused();
+  expect(submissions).toEqual([]);
+
+  await confirmation.fill(nextPassword);
+  await expect(confirmation).not.toHaveAttribute('aria-invalid', 'true');
+  await confirmation.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  expect(submissions).toEqual([{ password: currentPassword, new_password: nextPassword }]);
+});
+
 test.describe('Touch layouts', { tag: '@responsive' }, () => {
   test.use({
     hasTouch: true,

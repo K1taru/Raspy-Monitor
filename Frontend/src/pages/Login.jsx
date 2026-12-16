@@ -149,7 +149,7 @@ export default function Login({ onLogin }) {
                     aria-label={`Authenticator code, digit ${index + 1}`}
                     aria-describedby="otp-hint" aria-invalid={Boolean(error)}
                     inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                    pattern="[0-9]" placeholder="–" value={value} readOnly={busy}
+                    pattern="[0-9]" value={value} readOnly={busy}
                     autoFocus={index === 0} required onFocus={event => event.target.select()}
                     onChange={event => updateCode(index, event.target.value)}
                     onPaste={event => {

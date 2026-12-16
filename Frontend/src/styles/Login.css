@@ -56,6 +56,9 @@
 .login-back { display: flex; margin: var(--space-2) auto 0; }
 .step-up-dialog #step-up-description { color: var(--text-secondary); font-size: var(--text-sm); }
 .step-up-kicker { color: var(--accent-primary); }
+.step-up-password-fields { display: grid; gap: var(--space-3); }
+.step-up-password-visibility { justify-self: start; }
+.step-up-password-fields .field-error { color: var(--accent-danger); font-size: var(--text-sm); }
 
 .login-footnote {
   margin-block-start: var(--space-5);
