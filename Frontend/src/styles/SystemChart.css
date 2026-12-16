@@ -1,11 +1,16 @@
+.history-panel { max-inline-size: min(110rem, 92vw); margin-inline: auto; }
+
 .time-range-selector {
   padding: var(--space-1);
   border-radius: var(--radius-control);
   background: var(--bg-primary);
 }
 
-.time-range-selector .btn { min-inline-size: var(--control-height); }
+.time-range-selector .btn { min-inline-size: var(--control-height); font-family: var(--font-mono); }
+.time-range-selector .btn[aria-pressed="false"] { border-color: transparent; background: transparent; }
 .metric-toggles { margin-block-end: var(--space-4); }
+.metric-toggles .btn { font: 500 var(--text-xs) var(--font-mono); }
+.metric-toggles .btn[aria-pressed="false"] { border-color: var(--border); }
 
 .metric-indicator {
   flex: none;
@@ -13,13 +18,14 @@
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--button-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--button-accent) 55%, transparent);
 }
 
 .chart-wrapper {
   display: grid;
   place-items: stretch;
   min-inline-size: 0;
-  block-size: clamp(15rem, 42vw, 26rem);
+  block-size: clamp(17rem, 25vw, 30rem);
   container-type: inline-size;
 }
 

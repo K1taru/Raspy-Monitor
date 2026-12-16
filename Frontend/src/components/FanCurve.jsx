@@ -81,6 +81,10 @@ function FanCurve() {
       )}
 
       <div className="curve-table">
+        <div className="curve-row curve-head" aria-hidden="true">
+          <span className="data-label">Temp</span>
+          <span className="data-label">Speed</span>
+        </div>
         {points.map((point, index) => (
           <div className="curve-row" key={index}>
             <label className="curve-point curve-point--temp">
@@ -135,14 +139,14 @@ function FanCurve() {
       <div className="curve-actions">
         <div className="control-group">
           {points.length < 10 && (
-            <button className="btn btn-ghost" onClick={addPoint}>
+            <button className="btn display-label curve-add" onClick={addPoint}>
               <Plus size={16} aria-hidden="true" />
               Add Point
             </button>
           )}
-          <span className="curve-hint">{points.length}/10 points</span>
+          <span className="curve-hint data-value">{points.length}/10 points</span>
         </div>
-        <button className="btn btn-primary" onClick={saveCurve} disabled={saving}>
+        <button className="btn btn-primary display-label" onClick={saveCurve} disabled={saving}>
           <Save size={16} aria-hidden="true" />
           Save Curve
         </button>

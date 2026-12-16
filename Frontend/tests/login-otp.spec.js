@@ -19,7 +19,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test-password');
-  await page.getByRole('button', { name: 'Continue securely' }).click();
+  await page.getByRole('button', { name: 'Access system' }).click();
   const boxes = page.locator('.otp-boxes input');
   await expect(boxes).toHaveCount(6);
   expect(await boxes.evaluateAll(inputs => inputs.every(input => !input.placeholder))).toBe(true);
@@ -69,7 +69,7 @@ test('enrollment waits for a complete password before verifying the code', { tag
   await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test');
-  await page.getByRole('button', { name: 'Continue securely' }).click();
+  await page.getByRole('button', { name: 'Access system' }).click();
   await page.getByLabel('Activation code').fill('activation');
   await page.getByRole('button', { name: 'Verify and continue' }).click();
   await page.getByLabel('Authenticator code, digit 1').fill('123456');
@@ -98,7 +98,7 @@ test('editing, small screens, reduced motion, and expired challenges', { tag: '@
   await page.goto('/');
   await page.getByLabel('Username').fill('test');
   await page.getByLabel('Password', { exact: true }).fill('test');
-  await page.getByRole('button', { name: 'Continue securely' }).click();
+  await page.getByRole('button', { name: 'Access system' }).click();
   const boxes = page.locator('.otp-boxes input');
   await expect(boxes).toHaveCount(6);
   await expect(page.getByRole('button', { name: 'Verify and continue' })).toHaveCount(0);

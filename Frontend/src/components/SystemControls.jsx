@@ -110,7 +110,7 @@ function SystemControls() {
 
       {/* CPU Governor Control */}
       <div className="card">
-        <h2 className="control-title"><Cpu size={20} aria-hidden="true" /> CPU Performance Profile</h2>
+        <h2 className="control-title">CPU Performance Profile <Cpu size={26} aria-hidden="true" /></h2>
         <p className="section-description">
           Control how the CPU manages its frequency and power consumption
         </p>
@@ -128,12 +128,12 @@ function SystemControls() {
               onClick={() => saveControl('/system/governor', { governor: gov }, fetchGovernor)}
               disabled={saving || governor.current === gov}
             >
-              <div className="data-value">{gov}</div>
+              <span className="display-label governor-name">{gov}</span>
               <div className="governor-description">
                 {governorDescriptions[gov] || 'CPU frequency governor'}
               </div>
               {governor.current === gov && (
-                <div className="badge badge--good">
+                <div className="badge badge--accent display-label governor-active">
                   <Check size={16} aria-hidden="true" />
                   Active
                 </div>
@@ -145,7 +145,7 @@ function SystemControls() {
 
       {/* Fan Control */}
       <div className="card">
-        <h2 className="control-title"><Fan size={20} aria-hidden="true" /> Fan Control</h2>
+        <h2 className="control-title">Fan Control <Fan size={26} aria-hidden="true" /></h2>
         <p className="section-description">
           Raspy Monitor runs the fan curve by default. Cooling returns to the Pi if fan control fails or Raspy Monitor stops.
         </p>
@@ -184,7 +184,7 @@ function SystemControls() {
             {/* Mode buttons */}
             <div className="fan-mode-buttons control-group" role="group" aria-label="Fan mode">
               <button
-                className="btn btn-choice" aria-pressed={fan.mode === 'auto'}
+                className="btn btn-choice display-label" aria-pressed={fan.mode === 'auto'}
                 onClick={() => saveControl('/system/fan', { mode: 'auto' }, fetchFan)}
                 disabled={saving}
               >
@@ -192,7 +192,7 @@ function SystemControls() {
                 Auto
               </button>
               <button
-                className="btn btn-choice mode-manual" aria-pressed={fan.mode === 'manual'}
+                className="btn btn-choice display-label mode-manual" aria-pressed={fan.mode === 'manual'}
                 onClick={() => saveControl('/system/fan', { mode: 'manual' }, fetchFan)}
                 disabled={saving}
               >
@@ -200,7 +200,7 @@ function SystemControls() {
                 Manual
               </button>
               <button
-                className="btn btn-choice mode-turbo" aria-pressed={fan.mode === 'turbo'}
+                className="btn btn-choice display-label mode-turbo" aria-pressed={fan.mode === 'turbo'}
                 onClick={() => saveControl('/system/fan', { mode: 'turbo' }, fetchFan)}
                 disabled={saving}
               >
@@ -209,7 +209,7 @@ function SystemControls() {
               </button>
             </div>
 
-            {/* Manual speed slider — only when in manual mode */}
+            {/* The slider shows manual speed and can be edited in Manual mode. */}
             <div className="fan-slider-group">
               <div className="slider-labels data-value" aria-hidden="true">
                 <span>0%</span>
@@ -225,8 +225,8 @@ function SystemControls() {
                 onChange={(e) => setFanSpeed(Number(e.target.value))}
                 className="range fan-slider" aria-label="Manual fan speed" aria-valuetext={`${fanSpeed}%`}
               />
-              <button className="btn" disabled={saving || fan.mode !== 'manual'}
-                onClick={() => saveControl('/system/fan', { speed: fanSpeed }, fetchFan)}>Apply fan speed</button>
+              {fan.mode === 'manual' && <button className="btn display-label" disabled={saving}
+                onClick={() => saveControl('/system/fan', { speed: fanSpeed }, fetchFan)}>Apply fan speed</button>}
             </div>
           </>
         )}
@@ -235,7 +235,7 @@ function SystemControls() {
       {/* Fan Speed Curve */}
       {fan.available && (
         <div className="card">
-          <h2 className="control-title"><Settings size={20} aria-hidden="true" /> Fan Speed Curve</h2>
+          <h2 className="control-title">Fan Speed Curve <Settings size={26} aria-hidden="true" /></h2>
           <p className="section-description">
             Set the fan speed for each temperature in Auto mode. At 60°C, the fan runs at full speed for cooling safety.
           </p>
@@ -246,7 +246,7 @@ function SystemControls() {
 
       {/* System Power */}
       <div className="card danger-zone">
-        <h2 className="control-title"><Power size={20} aria-hidden="true" /> System Power</h2>
+        <h2 className="control-title">System Power <Power size={26} aria-hidden="true" /></h2>
         <p className="section-description">
           Manage system power state
         </p>

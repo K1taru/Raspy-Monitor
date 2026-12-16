@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { ArrowRight, Terminal } from 'lucide-react';
+import { Lock, Terminal, User } from 'lucide-react';
 import { Spinner } from '../components/LoadingStatus';
 import '../styles/Login.css';
 
@@ -96,7 +96,7 @@ export default function Login({ onLogin }) {
   }
 
   const steps = {
-    password: ['Sign in', 'Enter your account credentials to continue.'],
+    password: ['Raspy Monitor', 'System access control'],
     activate: ['Activate your account', 'Enter the one-time code issued by your operator.'],
     confirm: ['Set up your authenticator', 'Scan the code, then confirm a fresh six-digit code.'],
     totp: ['Verify it’s you', 'Enter a fresh code from your authenticator app.'],
@@ -106,19 +106,12 @@ export default function Login({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-container">
-        <aside className="login-intro motion-enter-page">
-          <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
-          <div>
-            <p className="login-intro-headline gradient-text">Keep a clear view of your Pi.</p>
-            <p>Live system health, history, and controls in one protected workspace.</p>
-          </div>
-        </aside>
         <section className="login-card card" aria-labelledby="login-title">
-          <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
+          <div className="login-emblem" aria-hidden="true"><Terminal size={32} /></div>
           <div className="login-stage motion-enter-stage" key={stage}>
             <div className="login-header">
-              <h1 id="login-title">{title}</h1>
-              <p>{description}</p>
+              <h1 id="login-title" className={stage === 'password' ? 'login-title gradient-text' : undefined}>{title}</h1>
+              <p className={stage === 'password' ? 'login-subtitle' : undefined}>{description}</p>
             </div>
             {stage === 'confirm' && enrollment && (
               <div className="enrollment-panel">
@@ -131,8 +124,12 @@ export default function Login({ onLogin }) {
             <form ref={formRef} className="login-form" onSubmit={submit} aria-busy={busy}>
               {error && <p role="alert" className="notice notice--error motion-enter">{error}</p>}
               {stage === 'password' && <>
-                <label>Username<input className="field" name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
-                <label>Password<input className="field" name="password" type="password" autoComplete="current-password" required /></label>
+                <label><span className="login-field-label display-label"><User size={14} aria-hidden="true" /> Username</span>
+                  <input className="field login-credential" name="username" placeholder="Enter username"
+                    autoComplete="username" maxLength={128} autoFocus required /></label>
+                <label><span className="login-field-label display-label"><Lock size={14} aria-hidden="true" /> Password</span>
+                  <input className="field login-credential" name="password" type="password" placeholder="Enter password"
+                    autoComplete="current-password" required /></label>
               </>}
               {stage === 'activate' && <label>Activation code<input className="field" name="activation_code" autoComplete="off" autoFocus required />
                 <span className="field-hint">This code expires 10 minutes after it is issued.</span></label>}
@@ -167,9 +164,8 @@ export default function Login({ onLogin }) {
                 </div>
                 <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
               </fieldset>}
-              {!isCodeStage && <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
-                {busy ? 'Verifying…' : stage === 'password' ? 'Continue securely' : 'Verify and continue'}
-                <span className="login-submit-icon" aria-hidden="true">{busy ? <Spinner /> : <ArrowRight size={18} />}</span>
+              {!isCodeStage && <button type="submit" className="btn btn-primary display-label login-submit" disabled={busy}>
+                {busy ? <><Spinner />Verifying…</> : stage === 'password' ? 'Access system' : 'Verify and continue'}
               </button>}
             </form>
             {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
@@ -181,6 +177,20 @@ export default function Login({ onLogin }) {
           </div>
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>
         </section>
+        <aside className="login-intro motion-enter-page" aria-label="Raspy Monitor features">
+          <div className="login-feature">
+            <h2>Secure access</h2>
+            <p>Sign in with your password and an authenticator code.</p>
+          </div>
+          <div className="login-feature">
+            <h2>Real-time monitoring</h2>
+            <p>View live system metrics and performance history.</p>
+          </div>
+          <div className="login-feature">
+            <h2>Remote control</h2>
+            <p>Manage cooling and CPU settings when hardware controls are enabled.</p>
+          </div>
+        </aside>
       </div>
     </main>
   );

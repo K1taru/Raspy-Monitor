@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Legend, Tooltip, ResponsiveContainer } from 'recharts';
 import '../styles/SystemChart.css';
 
 const timeRanges = [1, 6, 24];
@@ -27,7 +27,7 @@ function SystemChart({ history, onTimeRangeChange }) {
   const emptyMessage = chartData.length === 0 ? 'Collecting data… Check back in a minute.' : 'Select a metric to plot.';
 
   return (
-    <section className="card" aria-labelledby="history-title">
+    <section className="card history-panel" aria-labelledby="history-title">
       <div className="panel-header">
         <h2 id="history-title">System Performance History</h2>
         <div className="control-group time-range-selector" role="group" aria-label="History range">
@@ -80,6 +80,7 @@ function SystemChart({ history, onTimeRangeChange }) {
                 }}
                 labelStyle={{ color: 'var(--text-primary)' }}
               />
+              <Legend wrapperStyle={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }} />
               {visibleMetrics.map(([key, config]) => (
                 <Line key={key} dataKey={key} name={config.name} yAxisId={config.yAxis}
                   type="monotone" stroke={config.color} strokeWidth={2} dot={false}

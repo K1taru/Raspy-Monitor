@@ -75,7 +75,7 @@ function ProcessList() {
             />
           </label>
 
-          <button className="btn" onClick={refreshProcesses} disabled={refreshing}>
+          <button className="btn display-label" onClick={refreshProcesses} disabled={refreshing}>
             {refreshing ? <Spinner /> : <RefreshCw size={16} aria-hidden="true" />}
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -119,7 +119,7 @@ function ProcessList() {
             {filteredProcesses.map((proc) => (
               <tr key={proc.pid}>
                 <td className="pid-cell data-value">{proc.pid}</td>
-                <td className="name-cell">{proc.name}</td>
+                <td className="name-cell data-value">{proc.name}</td>
                 <td className="metric-cell data-value">
                   <div className="metric-bar-container">
                     <div className="meter" aria-hidden="true">

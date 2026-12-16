@@ -1,6 +1,6 @@
 .system-controls-container {
   display: grid;
-  max-inline-size: 64rem;
+  max-inline-size: 75rem;
   margin-inline: auto;
   gap: var(--layout-gap);
 }
@@ -8,10 +8,11 @@
 .control-title {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
-.control-title svg { flex: none; color: var(--accent-secondary); }
+.control-title svg { flex: none; color: color-mix(in srgb, var(--accent-primary) 56%, var(--bg-card)); }
 .danger-zone .control-title svg { color: var(--accent-danger); }
 
 .section-description {
@@ -27,28 +28,47 @@
   align-items: center;
   gap: var(--space-2);
   margin-block-end: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
 }
 
 .current-setting .data-value { color: var(--accent-primary); overflow-wrap: anywhere; }
 
 .governor-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: var(--space-2);
 }
 
 .governor-card {
+  position: relative;
   display: grid;
   align-content: start;
   justify-items: start;
   justify-content: stretch;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-4);
   text-align: start;
   overflow-wrap: anywhere;
 }
 
+.governor-card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  inline-size: 3px;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  background: var(--gradient-accent);
+  opacity: 0;
+  transition: opacity var(--motion-state);
+  content: '';
+}
+
 .governor-card[aria-pressed="true"]:disabled { opacity: 1; }
+.governor-card[aria-pressed="true"]::before { opacity: 1; }
+.governor-name { color: var(--text-primary); }
+.governor-active { justify-self: stretch; border-radius: var(--radius-control); }
 .governor-description { color: var(--text-secondary); font-weight: 400; line-height: var(--leading-body); }
 
 .fan-status-row {
@@ -64,15 +84,16 @@
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--bg-secondary);
+  background: var(--surface-inset);
   overflow-wrap: anywhere;
 }
 
 .fan-stat .data-value { font-weight: 650; }
 .fan-mode-buttons { margin-block-end: var(--space-4); }
-.fan-mode-buttons .btn { flex: 1 0 auto; }
+.fan-mode-buttons .btn { flex: 1 1 7rem; }
 .mode-manual { --button-accent: var(--accent-secondary); }
 .mode-turbo { --button-accent: var(--accent-danger); }
+.mode-turbo[aria-pressed="true"] { box-shadow: 0 0 14px color-mix(in srgb, var(--accent-danger) 25%, transparent); }
 
 .fan-slider-group { display: grid; gap: var(--space-1); }
 .fan-slider-group .btn { justify-self: start; }
@@ -85,5 +106,10 @@
 }
 
 .slider-current { color: var(--accent-primary); font-weight: 650; }
+.fan-slider-group:has(.fan-slider:disabled) .slider-labels { opacity: .65; }
 .danger-zone { border-color: color-mix(in srgb, var(--accent-danger) 40%, var(--bg-card)); }
 .danger-zone .notice { margin-block-end: var(--space-3); }
+
+@media (min-width: 70rem) {
+  .governor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -1,6 +1,6 @@
 # Raspy Monitor UI design
 
-Raspy Monitor pairs dark slate surfaces and a fine grid with the original green-to-cyan accents. Green marks healthy and active states, cyan marks information, amber marks caution, and rose marks danger. Readings, status, and available actions lead the interface.
+Raspy Monitor uses dark console surfaces, faint scanlines and grid lines, and green-to-cyan gradients. Green marks healthy and active states, cyan marks information, amber marks caution, and rose marks danger. Readings, status, and available actions lead the interface.
 
 ## Design tokens
 
@@ -8,20 +8,20 @@ Raspy Monitor pairs dark slate surfaces and a fine grid with the original green-
 
 | Role | Convention |
 | --- | --- |
-| Typography | System sans for headings, labels, and controls. System monospace with tabular numerals for readings, timestamps, and release identifiers. Use the 12, 14, 16, 18, and 20px steps for supporting text, body text, and panel headings. Page titles and the sign-in display headline scale within their own ranges. |
+| Typography | Use Orbitron for console headings and labels, JetBrains Mono with tabular numerals for readings and identifiers, and system sans for explanatory text. The Latin variable fonts are served locally with their [licenses](../Frontend/public/fonts/). |
 | Spacing | A 4px base rhythm. Use 8px for closely related controls, 12–16px within sections, and the fluid panel and layout gaps between groups. |
-| Surfaces | Share the 8px control radius and 12px panel radius. Cards use the shared panel shadow and a thin gradient edge that brightens on pointer hover. Menus and dialogs use the stronger overlay shadow. |
+| Surfaces | Share the 6px control radius and 10px panel radius. Insets and the dashboard chrome use their shared dark gradients. Cards use a thin gradient edge that brightens on pointer hover. Menus and dialogs use the stronger overlay shadow. |
 | Color | Use the shared accent gradient for brand text, primary actions, the admin badge, and the selected history range and process sort. Use the meter gradient for progress and the active navigation indicator. Keep units in the secondary text color and pair warning and danger colors with their readings or labels. |
 | Controls | Use `.btn` with primary, ghost, danger, and choice variants as needed. Choice controls use `aria-pressed`, and project tabs use `aria-selected`. Use `.field` for text fields and `.range` for native sliders. Keep common controls at least 44px tall. |
 | Feedback | Use `.notice` for inline feedback, `.badge` for short statuses, and [LoadingStatus](../Frontend/src/components/LoadingStatus.jsx) for labeled loading feedback. Keep the feedback visible under reduced motion. |
 
 ## Layout and interaction
 
-- [Dashboard](../Frontend/src/styles/Dashboard.css) shares a centered 88rem container and fluid gutters across the header, navigation, content, and footer. Navigation wraps as needed so each section stays visible. The overview reflows from one column to two at 48rem and three equal columns at 76rem. Centered metric tiles use icons to identify the main readings.
-- [Charts](../Frontend/src/styles/SystemChart.css) scale the plot height between 15rem and 26rem. Metric buttons serve as the legend and retain the units when narrow charts hide the longer axis titles. [Processes](../Frontend/src/styles/ProcessList.css) wraps filters and keeps horizontal table scrolling inside a keyboard-focusable region.
-- [Sign-in](../Frontend/src/styles/Login.css) uses one centered form below 56rem and adds the product introduction on wider layouts. The six OTP fields start blank, fit narrow widths, and support paste and keyboard editing.
+- [Dashboard](../Frontend/src/styles/Dashboard.css) uses full-width chrome and fluid gutters. Navigation wraps as needed so each section stays visible. At 56rem the toolbar stays at the top and places Log out beside the account menu. The overview reflows from one panel column to two at 48rem and three equal columns at 76rem. Each metric panel uses two tile columns and centered readings.
+- [Charts](../Frontend/src/styles/SystemChart.css) center the history panel and scale the plot height between 17rem and 30rem. The plot legend identifies the visible series. The metric buttons retain their units when narrow charts hide longer axis titles. [Processes](../Frontend/src/styles/ProcessList.css) wraps filters and keeps horizontal table scrolling inside a keyboard-focusable region.
+- [Sign-in](../Frontend/src/styles/Login.css) centers the terminal emblem and form in one card. At 56rem the card sits beside three feature panels. The six OTP fields start blank, fit narrow widths, and support paste and keyboard editing.
 - [StepUp](../Frontend/src/components/StepUp.jsx) and [CameraDialog](../Frontend/src/components/CameraDialog.jsx) use the shared native dialog surface. Confirmation actions stack below 30rem. The Change password dialog can reveal both new-password fields and shows a mismatch beside the confirmation field. The camera preview reserves a 4:3 area with a viewport-relative height limit. Check initial focus, Escape, visible dismiss controls, and focus return.
-- [Hardware controls](../Frontend/src/styles/SystemControls.css) and the [fan curve](../Frontend/src/styles/FanCurve.css) use labeled native ranges and visible row actions. The [CI/CD board](../Frontend/src/styles/CicdDashboard.css) places live Pi status beside activity at 56rem and adapts activity rows to the width of their panel.
+- [Hardware controls](../Frontend/src/styles/SystemControls.css) use a centered column with an accented active governor. The [fan curve](../Frontend/src/styles/FanCurve.css) uses labeled native ranges and visible row actions. At 48rem the curve displays shared column labels and a speed meter for each row. The [CI/CD board](../Frontend/src/styles/CicdDashboard.css) places live Pi status beside activity at 56rem and adapts activity rows to the width of their panel.
 
 ## Motion
 

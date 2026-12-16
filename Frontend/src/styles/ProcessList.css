@@ -1,5 +1,5 @@
 .process-header h2 { display: flex; align-items: center; gap: var(--space-2); }
-.process-header h2 svg { flex: none; color: var(--accent-secondary); }
+.process-header h2 svg { flex: none; color: var(--text-primary); }
 .process-controls .btn { min-inline-size: 8rem; }
 
 .search-box {
@@ -24,10 +24,12 @@
   outline: 0;
   background: transparent;
   color: var(--text-primary);
+  font: var(--text-sm) var(--font-mono);
 }
 .search-box input::placeholder { color: var(--text-muted); }
 
 .sort-buttons { margin-block-end: var(--space-4); }
+.sort-buttons .btn { font: 500 var(--text-sm) var(--font-mono); }
 
 .process-table-container {
   overflow-x: auto;
@@ -42,7 +44,7 @@
   font-size: var(--text-sm);
 }
 
-.process-table thead { background: var(--bg-secondary); }
+.process-table thead { background: var(--surface-inset); }
 .process-table :is(th, td) {
   padding: var(--space-2) var(--space-3);
   border-block-end: 1px solid var(--border);
@@ -50,6 +52,14 @@
 }
 .process-table th { white-space: nowrap; }
 .process-table tr:last-child td { border: 0; }
+.process-table th:nth-child(2) { inline-size: 44%; }
+.process-table .badge--good {
+  border-color: color-mix(in srgb, var(--accent-primary) 65%, var(--bg-card));
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-card));
+  font: 600 var(--text-xs) var(--font-mono);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
 
 .pid-cell { color: var(--text-muted); }
 .name-cell { color: var(--text-primary); font-weight: 550; overflow-wrap: anywhere; }
@@ -69,6 +79,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   .process-table tbody tr:hover { background: var(--bg-secondary); }
+}
+
+@media (min-width: 48rem) {
+  .search-box input { inline-size: 24ch; }
+  .process-table :is(th, td) { padding-block: var(--space-3); }
 }
 
 @media (max-width: 30rem) {

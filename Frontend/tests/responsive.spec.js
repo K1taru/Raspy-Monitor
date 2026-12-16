@@ -85,7 +85,7 @@ test('change password checks confirmation and can reveal both new entries', { ta
   await confirmation.fill(nextPassword);
   await expect(confirmation).not.toHaveAttribute('aria-invalid', 'true');
   await confirmation.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Access system' })).toBeVisible();
   expect(submissions).toEqual([{ password: currentPassword, new_password: nextPassword }]);
 });
 

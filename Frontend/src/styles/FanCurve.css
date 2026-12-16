@@ -7,7 +7,7 @@
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--bg-secondary);
+  background: var(--surface-inset);
 }
 
 .curve-row {
@@ -19,6 +19,8 @@
 }
 
 .curve-row + .curve-row { border-block-start: 1px solid var(--border); }
+.curve-head { display: none; }
+.curve-head + .curve-row { border-block-start: 0; }
 .curve-point { display: grid; align-items: center; column-gap: var(--space-2); min-inline-size: 0; }
 .curve-point .range { inline-size: 100%; }
 .curve-point--temp { --range-accent: var(--accent-secondary); }
@@ -34,10 +36,15 @@
   gap: var(--space-2);
 }
 .curve-hint { font-size: var(--text-sm); color: var(--text-muted); }
+.curve-add { background-color: var(--text-primary); color: var(--bg-primary); }
+.curve-add:enabled:active { background-color: var(--text-secondary); }
 
 @media (min-width: 48rem) {
-  .curve-table { --curve-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) var(--control-height); }
+  .curve-table { --curve-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.45fr) var(--control-height); }
+  .curve-head { display: grid; }
+  .curve-head + .curve-row { border-block-start: 1px solid var(--border); }
+  .curve-row:not(.curve-head) { padding-block: 0; }
   .curve-point { grid-template-columns: minmax(0, 1fr) auto; }
-  .curve-point .data-label { grid-column: 1 / -1; }
+  .curve-point .data-label { display: none; }
   .curve-col-bar { display: block; }
 }

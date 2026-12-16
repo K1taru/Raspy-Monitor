@@ -21,7 +21,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await page.goto('/');
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill('Browser fixture sample passphrase');
-  await page.getByRole('button', { name: 'Continue securely' }).click();
+  await page.getByRole('button', { name: 'Access system' }).click();
   await page.getByLabel('Activation code').fill(`browser-fixture-activation-${testInfo.project.name}`);
   await page.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(page.getByAltText('Authenticator setup QR code')).toBeVisible();
@@ -122,8 +122,7 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   violations.push(...await page.evaluate(() => window.raspyCspViolations));
   violations.push(...await tab.evaluate(() => window.raspyCspViolations));
   expect(violations).toEqual([]);
-  await page.locator('.account-menu summary').click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByLabel('Username')).toBeVisible();
   await tab.reload();
   await expect(tab.getByLabel('Username')).toBeVisible();

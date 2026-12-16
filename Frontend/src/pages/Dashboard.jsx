@@ -37,7 +37,7 @@ function MetricSection({ id, title, icon: Icon, expanded, onToggle, children }) 
             setReveal(!expanded && event.detail > 0);
             onToggle(id);
           }}>
-          <span className="section-title"><Icon size={20} aria-hidden="true" /> {title}</span>
+          <span className="section-title display-label"><Icon size={20} aria-hidden="true" /> {title}</span>
           <ChevronDown className="motion-chevron" size={20} aria-hidden="true" />
         </button>
       </h2>
@@ -191,12 +191,12 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
         <div className="dashboard-toolbar">
           <div className="dashboard-brand">
             <h1 className="gradient-text">Raspy Monitor</h1>
-            <span className="badge badge--good"><span className="status-dot motion-pulse" aria-hidden="true" /> System online</span>
+            <span className="badge badge--good dashboard-status"><span className="status-dot motion-pulse" aria-hidden="true" /> System online</span>
           </div>
           <details className="account-menu" ref={accountMenu}>
-            <summary className="btn" aria-label="Account menu" onClick={event => setMenuInstant(event.detail === 0)}>
+            <summary className="btn btn-ghost" aria-label="Account menu" onClick={event => setMenuInstant(event.detail === 0)}>
               <span className="user-name">{user.username}</span>
-              {user.is_admin && <span className="badge badge--accent">Admin</span>}
+              {user.is_admin && <span className="badge badge--accent display-label">Admin</span>}
               <ChevronDown className="motion-chevron" size={16} aria-hidden="true" />
             </summary>
             <div className={`account-menu-panel${menuInstant ? '' : ' motion-popover'}`}>
@@ -219,9 +219,12 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
                 description: 'You will be signed out. Ask the operator for an activation code to enroll again.',
                 onSuccess: onSessionEnded,
               })}>Remove authenticator</button>
-              <button className="btn btn-ghost" type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Sign out</button>
+              <button className="btn btn-ghost account-menu-logout" type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Log out</button>
             </div>
           </details>
+          <button className="btn display-label toolbar-logout" type="button" onClick={onLogout}>
+            <LogOut size={16} aria-hidden="true" /> Log out
+          </button>
         </div>
       </header>
       {user.is_admin && cameraToken && <CameraDialog token={cameraToken} onClose={closeCamera} />}
@@ -229,7 +232,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       {/* Navigation */}
       <nav className="dashboard-nav" aria-label="Dashboard sections">
         {tabs.map(({ id, label, Icon }) => (
-          <button key={id} type="button" className="btn nav-item" aria-pressed={activeTab === id}
+          <button key={id} type="button" className="btn display-label nav-item" aria-pressed={activeTab === id}
             onClick={event => setActiveTab(id, event.detail === 0)}>
             <Icon size={16} aria-hidden="true" />
             {label}
@@ -314,6 +317,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
                 <div className="meter-fill motion-meter" style={{ '--meter-value': metrics.memory.percent / 100 }} />
               </div>
               <div className="progress-info data-value">
+                <span>{formatBytes(metrics.memory.used)} GB used</span>
                 <span>{formatBytes(metrics.memory.available)} GB available</span>
               </div>
             </MetricSection>
@@ -330,6 +334,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
                 <div className="meter-fill motion-meter" style={{ '--meter-value': metrics.disk.percent / 100 }} />
               </div>
               <div className="progress-info data-value">
+                <span>{formatBytes(metrics.disk.used)} GB used</span>
                 <span>{formatBytes(metrics.disk.free)} GB free</span>
               </div>
             </MetricSection>
@@ -346,7 +351,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       <footer className="dashboard-footer">
         <div className="footer-content">
           <span>Raspy Monitor</span>
-          <span>Last updated: {new Date(metrics.timestamp).toLocaleTimeString()}</span>
+          <span>Last updated {new Date(metrics.timestamp).toLocaleTimeString()}</span>
           <span className="text-accent">raspy.k1taru.space</span>
         </div>
       </footer>

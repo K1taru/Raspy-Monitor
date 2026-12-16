@@ -4,7 +4,7 @@
   align-items: center;
   justify-items: center;
   padding: var(--page-gutter);
-  background: radial-gradient(ellipse at top left, var(--grid-line), transparent 65%);
+  background: radial-gradient(ellipse at 28% 48%, color-mix(in srgb, var(--accent-primary) 5%, transparent), transparent 42%);
 }
 
 .login-container {
@@ -15,30 +15,37 @@
 
 .login-intro { display: none; }
 .login-card {
-  padding: clamp(var(--space-4), 4vw, var(--space-8));
-  border-color: var(--border-bright);
+  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent-primary) 5%, var(--bg-card)), var(--bg-card) 72%);
 }
 
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--accent-primary);
+.login-emblem {
+  display: grid;
+  place-items: center;
+  inline-size: 3.75rem;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: var(--gradient-accent);
+  color: var(--bg-primary);
+  box-shadow: var(--glow-accent);
 }
 
-.login-intro-headline {
-  max-inline-size: 15ch;
-  margin-block: var(--space-2) var(--space-3);
-  font-size: var(--text-display);
-  font-weight: 650;
-  line-height: var(--leading-tight);
-  letter-spacing: -.04em;
-  text-wrap: balance;
+.login-feature {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-inline-start: 2px solid var(--accent-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  transition: border-color var(--motion-interaction);
 }
 
-.login-intro p:last-child { max-inline-size: 36ch; color: var(--text-secondary); }
-.login-header { margin-block: var(--space-5); }
+.login-feature h2 { color: var(--accent-primary); font-size: var(--text-base); }
+.login-feature p { margin-block-start: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
+.login-header { margin-block: var(--space-5) var(--space-6); text-align: center; }
 .login-header p { margin-block-start: var(--space-2); color: var(--text-secondary); }
+.login-title { inline-size: fit-content; max-inline-size: 100%; margin-inline: auto; font-size: var(--text-display); }
+.login-subtitle { font: var(--text-sm) var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
 .login-form { display: grid; gap: var(--space-4); }
 
 .login-form label {
@@ -50,9 +57,10 @@
 }
 
 .login-form .field { inline-size: 100%; transition: none; }
+.login-form .login-credential { font-family: var(--font-mono); }
+.login-field-label { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); }
 .field-hint { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 400; }
-.login-submit { inline-size: 100%; }
-.login-submit-icon { display: grid; place-items: center; inline-size: var(--text-lg); }
+.login-submit { inline-size: 100%; margin-block-start: var(--space-2); box-shadow: var(--glow-accent); }
 .login-back { display: flex; margin: var(--space-2) auto 0; }
 .step-up-dialog #step-up-description { color: var(--text-secondary); font-size: var(--text-sm); }
 .step-up-kicker { color: var(--accent-primary); }
@@ -115,18 +123,19 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  .login-submit-icon { transition: transform var(--motion-interaction); }
-  .login-submit:enabled:hover .login-submit-icon { transform: translateX(3px); }
+@media (hover: hover) and (pointer: fine) {
+  .login-feature:hover { border-inline-start-color: var(--accent-secondary); }
 }
 
 @media (min-width: 56rem) {
   .login-container {
-    inline-size: min(100%, 60rem);
-    grid-template-columns: 1fr 1fr;
+    inline-size: min(100%, 75rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
     gap: var(--space-12);
   }
-  .login-intro { display: grid; gap: var(--space-8); }
-  .login-card > .login-brand { display: none; }
+  .login-intro { display: grid; gap: var(--space-4); }
+  .login-card { padding-block: clamp(var(--space-8), 2.8vw, 2.5rem); }
+  .login-feature { padding-block: var(--space-5); }
+  .login-submit { min-block-size: 3.25rem; }
 }
