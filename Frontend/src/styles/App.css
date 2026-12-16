@@ -2,20 +2,27 @@
 :root {
   color-scheme: dark;
 
-  --bg-primary: #0a0e14;
-  --bg-card: #111821;
-  --bg-secondary: #151f2a;
-  --bg-tertiary: #1e2a38;
+  --bg-primary: #0a0e12;
+  --bg-card: #0d1117;
+  --bg-secondary: #111923;
+  --bg-tertiary: #1a2332;
   --text-primary: #edf2f7;
   --text-secondary: #b6c2d1;
   --text-muted: #96a6b9;
   --border: #2a3746;
   --border-bright: #5f7187;
-  --accent-primary: #60edaa;
-  --accent-secondary: #67dcf5;
+  --accent-primary: #00ff88;
+  --accent-secondary: #00d4ff;
   --accent-warning: #f9c76e;
   --accent-danger: #ff8da2;
   --accent-memory: #ad9aff;
+  --gradient-accent: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  --gradient-meter: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+  --gradient-meter-memory: linear-gradient(90deg, var(--accent-secondary), var(--accent-memory));
+  --grid-line: color-mix(in srgb, var(--accent-primary) 5%, transparent);
+  --grid-size: 50px;
+  --shadow-panel: 0 4px 24px rgb(0 0 0 / 32%);
+  --glow-accent: 0 0 18px color-mix(in srgb, var(--accent-primary) 20%, transparent);
   --scrim: rgb(3 7 12 / 78%);
   --shadow-overlay: 0 16px 48px rgb(0 0 0 / 42%);
 
@@ -55,6 +62,9 @@
 body {
   margin: 0;
   background: var(--bg-primary);
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: var(--text-base);
@@ -86,12 +96,46 @@ button { touch-action: manipulation; }
 :where(button):disabled { cursor: default; }
 :where(button, [role="button"]) svg { flex: none; }
 
+.gradient-text { color: var(--accent-primary); }
+
+@supports (background-clip: text) {
+  .gradient-text {
+    background-image: var(--gradient-accent);
+    background-clip: text;
+    color: transparent;
+  }
+  .gradient-text::selection { color: var(--text-primary); }
+}
+
+@media (forced-colors: active) {
+  .gradient-text { color: CanvasText; }
+}
+
 .card {
+  position: relative;
   min-inline-size: 0;
   padding: var(--panel-inset);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   background: var(--bg-card);
+  box-shadow: var(--shadow-panel);
+}
+
+.card::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--accent-primary), var(--accent-secondary), transparent)
+      center top / 88% 1px no-repeat;
+  box-shadow: var(--glow-accent);
+  opacity: .35;
+  pointer-events: none;
+  content: '';
+  transition: opacity var(--motion-interaction);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover::before { opacity: .9; }
 }
 
 .panel-header {
@@ -137,10 +181,11 @@ button { touch-action: manipulation; }
 
 .btn-primary, .btn-danger {
   border-color: var(--button-accent);
-  background: var(--button-accent);
+  background-color: var(--button-accent);
   color: var(--bg-primary);
 }
 
+.btn-primary { background-image: var(--gradient-accent); }
 .btn-danger { --button-accent: var(--accent-danger); }
 .btn-ghost { border-color: transparent; background: transparent; }
 .btn-choice { color: var(--text-secondary); }
@@ -151,17 +196,28 @@ button { touch-action: manipulation; }
   color: var(--button-accent);
 }
 
+.btn-choice--gradient {
+  transition: border-color var(--motion-interaction), transform var(--motion-press);
+}
+
+.btn-choice--gradient:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--button-accent) var(--gradient-accent);
+  color: var(--bg-primary);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .btn:enabled:hover { border-color: var(--button-accent); }
-  .btn-primary:enabled:hover, .btn-danger:enabled:hover {
-    background: color-mix(in srgb, var(--button-accent) 88%, white);
+  .btn-primary:enabled:hover { box-shadow: var(--glow-accent); }
+  .btn-danger:enabled:hover {
+    background-color: color-mix(in srgb, var(--button-accent) 88%, white);
   }
   .btn-ghost:enabled:hover { background: var(--bg-tertiary); }
 }
 
-.btn:enabled:active { background: var(--bg-tertiary); }
-.btn-primary:enabled:active, .btn-danger:enabled:active {
-  background: color-mix(in srgb, var(--button-accent) 88%, var(--bg-primary));
+.btn:enabled:active { background-color: var(--bg-tertiary); }
+.btn-primary:enabled:active { box-shadow: none; }
+.btn-danger:enabled:active {
+  background-color: color-mix(in srgb, var(--button-accent) 88%, var(--bg-primary));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -223,6 +279,11 @@ button { touch-action: manipulation; }
 }
 
 .badge--good { color: var(--accent-primary); }
+.badge--accent {
+  border-color: transparent;
+  background: var(--accent-primary) var(--gradient-accent);
+  color: var(--bg-primary);
+}
 .badge--warning { color: var(--accent-warning); }
 .badge--danger { color: var(--accent-danger); }
 .text-muted { color: var(--text-muted); }
@@ -258,7 +319,7 @@ button { touch-action: manipulation; }
 .meter-fill {
   block-size: 100%;
   border-radius: inherit;
-  background: var(--meter-color, var(--accent-primary));
+  background: var(--meter-fill, var(--gradient-meter));
 }
 
 .dialog {

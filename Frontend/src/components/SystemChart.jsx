@@ -32,7 +32,7 @@ function SystemChart({ history, onTimeRangeChange }) {
         <h2 id="history-title">System Performance History</h2>
         <div className="control-group time-range-selector" role="group" aria-label="History range">
           {timeRanges.map(hours => (
-            <button key={hours} type="button" className="btn btn-choice"
+            <button key={hours} type="button" className="btn btn-choice btn-choice--gradient"
               aria-label={hours === 1 ? '1 hour' : `${hours} hours`}
               aria-pressed={timeRange === hours} onClick={() => {
                 setTimeRange(hours);

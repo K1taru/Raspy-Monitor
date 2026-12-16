@@ -26,7 +26,7 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   expect(codes).toEqual([]);
   await page.keyboard.type('5');
   await expect(page.getByRole('status')).toHaveText('Verifying…');
-  expect(await page.getByRole('status').evaluate(element => getComputedStyle(element).animationName)).toBe('surface-enter');
+  await expect(page.getByRole('status')).toHaveCSS('animation-name', 'fade-enter');
   await page.keyboard.press('Enter');
   finishVerification();
   await expect(page.getByRole('alert')).toHaveText('Invalid code. Try again.');
@@ -109,18 +109,18 @@ test('editing, small screens, reduced motion, and expired challenges', { tag: '@
   await expect(boxes.nth(1)).toHaveValue('9');
   await expect(boxes.nth(2)).toBeFocused();
   expect(codes).toEqual([]);
-  const motion = await page.locator('.login-form').evaluate(form => {
-    form.style.animation = 'none';
-    void form.offsetWidth;
-    form.style.animation = '';
-    const replay = form.getAnimations().find(item => item.animationName === 'surface-enter');
+  const motion = await page.locator('.login-stage').evaluate(stage => {
+    stage.style.animation = 'none';
+    void stage.offsetWidth;
+    stage.style.animation = '';
+    const replay = stage.getAnimations().find(item => item.animationName === 'surface-enter');
     replay.pause();
     const samples = [0, 90, 180].map(time => {
       replay.currentTime = time;
-      return Number(getComputedStyle(form).opacity);
+      return Number(getComputedStyle(stage).opacity);
     });
     replay.cancel();
-    return { samples, name: getComputedStyle(form).animationName, duration: getComputedStyle(form).animationDuration };
+    return { samples, name: getComputedStyle(stage).animationName, duration: getComputedStyle(stage).animationDuration };
   });
   expect(motion.name).toBe('surface-enter');
   expect(motion.duration).toBe('0.18s');
@@ -134,7 +134,7 @@ test('editing, small screens, reduced motion, and expired challenges', { tag: '@
   await page.screenshot({ path: testInfo.outputPath('otp-mobile.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await boxes.first().evaluate(input => getComputedStyle(input).transitionProperty)).toBe('none');
-  expect(await page.locator('.login-form').evaluate(form => getComputedStyle(form).animationName)).toBe('none');
+  await expect(page.locator('.login-stage')).toHaveCSS('animation-name', 'none');
   await boxes.nth(4).fill('4');
   await boxes.nth(5).fill('5');
   await expect(page.getByLabel('Username')).toBeFocused();

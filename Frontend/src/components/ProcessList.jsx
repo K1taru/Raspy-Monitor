@@ -84,19 +84,19 @@ function ProcessList() {
 
       <div className="sort-buttons control-group" role="group" aria-label="Sort processes">
         <button
-          className="btn btn-choice" aria-pressed={sortBy === 'cpu'}
+          className="btn btn-choice btn-choice--gradient" aria-pressed={sortBy === 'cpu'}
           onClick={() => setSortBy('cpu')}
         >
           Sort by CPU
         </button>
         <button
-          className="btn btn-choice" aria-pressed={sortBy === 'memory'}
+          className="btn btn-choice btn-choice--gradient" aria-pressed={sortBy === 'memory'}
           onClick={() => setSortBy('memory')}
         >
           Sort by Memory %
         </button>
         <button
-          className="btn btn-choice" aria-pressed={sortBy === 'memory_mb'}
+          className="btn btn-choice btn-choice--gradient" aria-pressed={sortBy === 'memory_mb'}
           onClick={() => setSortBy('memory_mb')}
         >
           Sort by Used Memory

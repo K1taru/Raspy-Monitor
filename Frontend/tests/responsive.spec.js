@@ -149,3 +149,40 @@ test('overview reflows across both breakpoints and preserves disclosure state', 
   await expect(cpu).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Core 0', { exact: true })).toBeVisible();
 });
+
+test('dashboard motion follows pointer input, keyboard input, and reduced motion', { tag: '@responsive' }, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+
+  const view = page.getByRole('main');
+  const charts = navButton(page, 'Charts');
+  const processes = navButton(page, 'Processes');
+  const overview = navButton(page, 'Overview');
+  await expect(view).toHaveCSS('animation-name', 'surface-enter');
+  await expect(page.getByRole('heading', { name: 'Raspy Monitor' })).toHaveCSS('background-clip', 'text');
+
+  await charts.click();
+  await processes.click();
+  await expect(view).toHaveCSS('animation-name', 'surface-enter');
+  await expect(page.getByRole('heading', { name: 'Running Processes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'System Performance History' })).toHaveCount(0);
+
+  await overview.press('Enter');
+  await expect(view).toHaveCSS('animation-name', 'none');
+
+  const memory = page.getByRole('button', { name: 'Memory', exact: true });
+  const memoryContent = page.locator('#memory-metrics');
+  await memory.click();
+  await expect(memoryContent).toBeHidden();
+  await memory.click();
+  await expect(memoryContent).toHaveCSS('transition-duration', '0.18s, 0.18s');
+  await memory.press('Enter');
+  await memory.press('Enter');
+  await expect(memoryContent).toBeVisible();
+  await expect(memoryContent).toHaveCSS('transition-duration', '0s');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await charts.click();
+  await expect(view).toHaveCSS('animation-name', 'none');
+  await expect(page.getByRole('heading', { name: 'System Performance History' })).toBeVisible();
+});

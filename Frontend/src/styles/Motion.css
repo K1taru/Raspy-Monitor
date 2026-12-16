@@ -6,6 +6,7 @@
   --motion-state: 180ms var(--ease-out);
   --motion-value: 240ms var(--ease-in-out);
   --motion-enter: 180ms var(--ease-out);
+  --motion-page: 240ms var(--ease-out);
   --motion-dialog: 220ms var(--ease-out);
 }
 
@@ -52,9 +53,22 @@ details[open] > summary > .motion-chevron { transform: rotate(180deg); }
 .loading-screen .spinner { font-size: var(--text-title); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .motion-enter { animation: surface-enter var(--motion-enter); }
+  .motion-enter { animation: fade-enter var(--motion-enter); }
+  .motion-enter-page { animation: surface-enter var(--motion-page); }
+  .motion-enter-stage { animation: surface-enter var(--motion-enter); }
+
+  .motion-reveal, details[open] > .motion-popover {
+    transition: opacity var(--motion-enter), transform var(--motion-enter);
+  }
+
+  @starting-style {
+    .motion-reveal:not([hidden]) { opacity: 0; transform: translateY(-4px); }
+    details[open] > .motion-popover { opacity: 0; transform: translateY(-4px) scale(.97); }
+  }
+
   .dialog[open] { animation: dialog-enter var(--motion-dialog); }
-  .dialog[open]::backdrop { animation: surface-enter var(--motion-dialog); }
+  .dialog[open]::backdrop { animation: fade-enter var(--motion-dialog); }
+  .motion-pulse::after { animation: status-pulse 1.4s var(--ease-out) 2; }
   .spinner { animation: spinner-turn 800ms linear infinite; }
 }
 
@@ -67,12 +81,21 @@ details[open] > summary > .motion-chevron { transform: rotate(180deg); }
   }
 }
 
-@keyframes surface-enter {
+@keyframes fade-enter {
   from { opacity: 0; }
+}
+
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(8px); }
 }
 
 @keyframes dialog-enter {
   from { opacity: 0; transform: scale(.98); }
+}
+
+@keyframes status-pulse {
+  from { opacity: .55; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.4); }
 }
 
 @keyframes spinner-turn {

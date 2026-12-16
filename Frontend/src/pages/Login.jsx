@@ -106,76 +106,79 @@ export default function Login({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-container">
-        <aside className="login-intro">
+        <aside className="login-intro motion-enter-page">
           <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
           <div>
-            <p className="login-intro-headline">Keep a clear view of your Pi.</p>
-            <p>Live system health, history, and controls in one protected workspace.</p></div>
+            <p className="login-intro-headline gradient-text">Keep a clear view of your Pi.</p>
+            <p>Live system health, history, and controls in one protected workspace.</p>
+          </div>
         </aside>
         <section className="login-card card" aria-labelledby="login-title">
           <div className="login-brand data-label"><Terminal size={20} aria-hidden="true" /> RASPY MONITOR</div>
-          <div className="login-header" key={stage}>
-            <h1 id="login-title">{title}</h1>
-            <p>{description}</p>
-          </div>
-          {stage === 'confirm' && enrollment && (
-            <div className="enrollment-panel motion-enter">
-              <div className="enrollment-qr"><img src={enrollment.qr} alt="Authenticator setup QR code" width="180" height="180" /></div>
-              <p>Can’t scan? Enter this setup key in your authenticator:</p>
-              <code className="field enrollment-key data-value">{enrollment.seed}</code>
-              <p className="field-hint">Keep this key private. Use the next code if one was already accepted.</p>
+          <div className="login-stage motion-enter-stage" key={stage}>
+            <div className="login-header">
+              <h1 id="login-title">{title}</h1>
+              <p>{description}</p>
             </div>
-          )}
-          <form ref={formRef} key={`form-${stage}`} className="login-form motion-enter" onSubmit={submit} aria-busy={busy}>
-            {error && <p role="alert" className="notice notice--error motion-enter">{error}</p>}
-            {stage === 'password' && <>
-              <label>Username<input className="field" name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
-              <label>Password<input className="field" name="password" type="password" autoComplete="current-password" required /></label>
-            </>}
-            {stage === 'activate' && <label>Activation code<input className="field" name="activation_code" autoComplete="off" autoFocus required />
-              <span className="field-hint">This code expires 10 minutes after it is issued.</span></label>}
-            {stage === 'confirm' && challenge.passwordUpdate && <label>New password<input className="field" name="new_password" type="password"
-              autoComplete="new-password" minLength={15} maxLength={128} required onBlur={event => {
-                if (!event.relatedTarget?.closest('.login-back')) autoSubmit({ currentTarget: event.target.form });
-              }} />
-              <span className="field-hint">Use 15–128 characters. Passphrases and spaces are welcome.</span></label>}
-            {isCodeStage && <fieldset className="otp-field">
-              <legend>Authenticator code</legend>
-              <div className="otp-boxes">
-                {digits.map((value, index) => <input className="field" key={index}
-                  ref={element => { codeInputs.current[index] = element; }}
-                  aria-label={`Authenticator code, digit ${index + 1}`}
-                  aria-describedby="otp-hint" aria-invalid={Boolean(error)}
-                  inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                  pattern="[0-9]" placeholder="–" value={value} readOnly={busy}
-                  autoFocus={index === 0} required onFocus={event => event.target.select()}
-                  onChange={event => updateCode(index, event.target.value)}
-                  onPaste={event => {
-                    event.preventDefault();
-                    if (busy) return;
-                    updateCode(index, event.clipboardData.getData('text'));
-                  }}
-                  onKeyDown={event => {
-                    if (event.key === 'Backspace' && !value && index > 0) {
-                      event.preventDefault();
-                      updateCode(index - 1, digits[index - 1].slice(0, -1));
-                      codeInputs.current[index - 1]?.focus();
-                    }
-                  }} />)}
+            {stage === 'confirm' && enrollment && (
+              <div className="enrollment-panel">
+                <div className="enrollment-qr"><img src={enrollment.qr} alt="Authenticator setup QR code" width="180" height="180" /></div>
+                <p>Can’t scan? Enter this setup key in your authenticator:</p>
+                <code className="field enrollment-key data-value">{enrollment.seed}</code>
+                <p className="field-hint">Keep this key private. Use the next code if one was already accepted.</p>
               </div>
-              <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
-            </fieldset>}
-            {!isCodeStage && <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
-              {busy ? 'Verifying…' : stage === 'password' ? 'Continue securely' : 'Verify and continue'}
-              <span className="login-submit-icon" aria-hidden="true">{busy ? <Spinner /> : <ArrowRight size={18} />}</span>
-            </button>}
-          </form>
-          {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
-            {busy && <><Spinner />Verifying…</>}
-          </p>}
-          {stage !== 'password' && <button className="btn btn-ghost login-back" type="button" disabled={busy} onClick={() => {
-            setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
-          }}>Back to sign in</button>}
+            )}
+            <form ref={formRef} className="login-form" onSubmit={submit} aria-busy={busy}>
+              {error && <p role="alert" className="notice notice--error motion-enter">{error}</p>}
+              {stage === 'password' && <>
+                <label>Username<input className="field" name="username" autoComplete="username" maxLength={128} autoFocus required /></label>
+                <label>Password<input className="field" name="password" type="password" autoComplete="current-password" required /></label>
+              </>}
+              {stage === 'activate' && <label>Activation code<input className="field" name="activation_code" autoComplete="off" autoFocus required />
+                <span className="field-hint">This code expires 10 minutes after it is issued.</span></label>}
+              {stage === 'confirm' && challenge.passwordUpdate && <label>New password<input className="field" name="new_password" type="password"
+                autoComplete="new-password" minLength={15} maxLength={128} required onBlur={event => {
+                  if (!event.relatedTarget?.closest('.login-back')) autoSubmit({ currentTarget: event.target.form });
+                }} />
+                <span className="field-hint">Use 15–128 characters. Passphrases and spaces are welcome.</span></label>}
+              {isCodeStage && <fieldset className="otp-field">
+                <legend>Authenticator code</legend>
+                <div className="otp-boxes">
+                  {digits.map((value, index) => <input className="field" key={index}
+                    ref={element => { codeInputs.current[index] = element; }}
+                    aria-label={`Authenticator code, digit ${index + 1}`}
+                    aria-describedby="otp-hint" aria-invalid={Boolean(error)}
+                    inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                    pattern="[0-9]" placeholder="–" value={value} readOnly={busy}
+                    autoFocus={index === 0} required onFocus={event => event.target.select()}
+                    onChange={event => updateCode(index, event.target.value)}
+                    onPaste={event => {
+                      event.preventDefault();
+                      if (busy) return;
+                      updateCode(index, event.clipboardData.getData('text'));
+                    }}
+                    onKeyDown={event => {
+                      if (event.key === 'Backspace' && !value && index > 0) {
+                        event.preventDefault();
+                        updateCode(index - 1, digits[index - 1].slice(0, -1));
+                        codeInputs.current[index - 1]?.focus();
+                      }
+                    }} />)}
+                </div>
+                <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
+              </fieldset>}
+              {!isCodeStage && <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
+                {busy ? 'Verifying…' : stage === 'password' ? 'Continue securely' : 'Verify and continue'}
+                <span className="login-submit-icon" aria-hidden="true">{busy ? <Spinner /> : <ArrowRight size={18} />}</span>
+              </button>}
+            </form>
+            {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
+              {busy && <><Spinner />Verifying…</>}
+            </p>}
+            {stage !== 'password' && <button className="btn btn-ghost login-back" type="button" disabled={busy} onClick={() => {
+              setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
+            }}>Back to sign in</button>}
+          </div>
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>
         </section>
       </div>

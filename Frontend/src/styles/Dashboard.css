@@ -5,8 +5,9 @@
 }
 
 .dashboard-header {
-  background: var(--bg-card);
+  background: var(--bg-secondary);
   border-block-end: 1px solid var(--border);
+  box-shadow: var(--shadow-panel);
 }
 
 .dashboard-toolbar,
@@ -37,21 +38,33 @@
 
 .dashboard-brand h1 {
   font-size: var(--text-lg);
-  letter-spacing: -.02em;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .status-dot {
+  position: relative;
   inline-size: .5rem;
   aspect-ratio: 1;
   border-radius: 50%;
   background: currentColor;
+  box-shadow: var(--glow-accent);
+}
+
+.status-dot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  content: '';
 }
 
 .account-menu { position: relative; z-index: 1; min-inline-size: 0; margin-inline-start: auto; }
 .account-menu summary { list-style: none; }
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-menu[open] summary { border-color: var(--accent-primary); background: var(--bg-tertiary); }
-.user-name { overflow-wrap: anywhere; text-align: left; }
+.user-name { font-family: var(--font-mono); overflow-wrap: anywhere; text-align: left; }
 
 .account-menu-panel {
   position: absolute;
@@ -65,8 +78,10 @@
   border-radius: var(--radius-panel);
   background: var(--bg-card);
   box-shadow: var(--shadow-overlay);
+  transform-origin: top right;
 }
 
+.account-menu:not([open]) > .account-menu-panel { display: none; }
 .account-menu-heading { padding: var(--space-2) var(--space-3) 0; }
 .account-menu-panel .btn { justify-content: flex-start; text-align: start; }
 .account-menu-panel .btn:last-child { border-block-start-color: var(--border); }
@@ -92,28 +107,39 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--border);
 }
 
 .nav-item {
+  position: relative;
   min-block-size: var(--control-height);
   padding: var(--space-2) var(--space-2);
   border: 0;
-  border-block-end: 2px solid transparent;
   border-radius: var(--radius-control) var(--radius-control) 0 0;
   background: transparent;
   color: var(--text-secondary);
 }
 
+.nav-item::after {
+  position: absolute;
+  inset: auto 0 0;
+  block-size: 2px;
+  background: var(--gradient-meter);
+  transform: scaleX(0);
+  transition: transform var(--motion-state);
+  content: '';
+}
+
 .nav-item[aria-pressed="true"] {
-  border-color: transparent;
-  border-block-end-color: var(--accent-primary);
   background: var(--bg-secondary);
   color: var(--accent-primary);
 }
 
+.nav-item[aria-pressed="true"]::after { transform: scaleX(1); }
+.dashboard-nav:has(:focus-visible) .nav-item::after { transition: none; }
 .nav-item:focus-visible { outline-offset: -3px; }
 @media (hover: hover) and (pointer: fine) {
-  .nav-item:enabled:hover { border-color: transparent; border-block-end-color: var(--accent-primary); }
+  .nav-item:enabled:hover { background-color: var(--bg-tertiary); }
 }
 
 .dashboard-content {
@@ -129,6 +155,7 @@
 }
 
 .system-info, .metric-section--cpu { grid-column: 1 / -1; }
+.system-info > h2, .section-title { color: var(--accent-primary); }
 
 .info-grid {
   display: grid;
@@ -180,18 +207,26 @@
 .metric-card {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-1);
   min-inline-size: 0;
   padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--bg-secondary);
+  text-align: center;
 }
+
+.metric-card > svg { color: var(--accent-primary); margin-block-end: var(--space-1); }
+.metric-card > .metric-icon--warning { color: var(--accent-warning); }
+.metric-card > .metric-icon--danger { color: var(--accent-danger); }
 
 .metric-value {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: center;
   gap: 0 var(--space-1);
   font-size: var(--text-lg);
   font-weight: 650;
@@ -245,7 +280,7 @@
 }
 
 @media (min-width: 76rem) {
-  .overview-grid { grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)); }
+  .overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .metric-section--cpu { grid-column: auto; }
   .cores-grid { grid-template-columns: minmax(0, 1fr); }
 }

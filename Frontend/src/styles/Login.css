@@ -4,7 +4,7 @@
   align-items: center;
   justify-items: center;
   padding: var(--page-gutter);
-  background: radial-gradient(ellipse at top left, var(--bg-secondary), transparent 65%);
+  background: radial-gradient(ellipse at top left, var(--grid-line), transparent 65%);
 }
 
 .login-container {
@@ -14,7 +14,10 @@
 }
 
 .login-intro { display: none; }
-.login-card { padding: clamp(var(--space-4), 4vw, var(--space-8)); }
+.login-card {
+  padding: clamp(var(--space-4), 4vw, var(--space-8));
+  border-color: var(--border-bright);
+}
 
 .login-brand {
   display: flex;
@@ -107,6 +110,11 @@
   .login-form .field {
     transition: border-color var(--motion-interaction), opacity var(--motion-interaction);
   }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .login-submit-icon { transition: transform var(--motion-interaction); }
+  .login-submit:enabled:hover .login-submit-icon { transform: translateX(3px); }
 }
 
 @media (min-width: 56rem) {
