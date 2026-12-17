@@ -164,12 +164,12 @@ export default function FanCurve() {
 
         <div className="curve-actions">
           <div className="control-group">
-            <button className="btn display-label" type="button" onClick={addPoint} disabled={points.length >= MAX_POINTS}>
+            <button className="btn" type="button" onClick={addPoint} disabled={points.length >= MAX_POINTS}>
               <Plus size={16} aria-hidden="true" /> Add Point
             </button>
             <span className="curve-hint data-value">{points.length}/{MAX_POINTS} points</span>
           </div>
-          <button className="btn btn-primary display-label" type="submit">
+          <button className="btn btn-primary" type="submit">
             <Save size={16} aria-hidden="true" /> {saving ? 'Saving…' : 'Save Curve'}
           </button>
         </div>

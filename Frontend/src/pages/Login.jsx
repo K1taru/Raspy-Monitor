@@ -163,11 +163,11 @@ export default function Login({ onLogin }) {
     <main className="login-page">
       <div className="login-container">
         <section className="login-card card" aria-labelledby="login-title">
-          <div className="login-emblem" aria-hidden="true"><Terminal size={32} /></div>
+          <div className="login-emblem" aria-hidden="true"><Terminal size={24} /></div>
           <div className="login-stage motion-enter-stage" key={stage}>
             <div className="login-header">
-              <h1 id="login-title" className={isCredentialView ? 'login-title gradient-text' : undefined}>{title}</h1>
-              <p className={isCredentialView ? 'login-subtitle' : undefined}>{description}</p>
+              <h1 id="login-title" className={isCredentialView ? 'brand-title gradient-text' : undefined}>{title}</h1>
+              <p>{description}</p>
             </div>
             {stage === 'confirm' && enrollment && (
               <div className="enrollment-panel">
@@ -179,16 +179,16 @@ export default function Login({ onLogin }) {
             )}
             <form ref={formRef} className="login-form" onSubmit={submit} aria-busy={busy}>
               {error && <p id="login-error" role="alert" className="notice notice--error motion-enter">{error}</p>}
-              {stage === 'restore' && (error ? <button className="btn btn-primary display-label login-submit" type="button" onClick={() => {
+              {stage === 'restore' && (error ? <button className="btn btn-primary login-submit" type="button" onClick={() => {
                 setError('');
                 setRestoreAttempt(attempt => attempt + 1);
               }}>Try again</button> : <p className="otp-status" role="status"><Spinner />Checking sign-in progress…</p>)}
               {stage === 'password' && <>
-                <label><span className="login-field-label display-label"><User size={14} aria-hidden="true" /> Username</span>
-                  <input className="field login-credential" name="username" placeholder="Enter username"
+                <label><span className="login-field-label"><User size={14} aria-hidden="true" /> Username</span>
+                  <input className="field" name="username" placeholder="Enter username"
                     autoComplete="username" maxLength={128} autoFocus required /></label>
-                <label><span className="login-field-label display-label"><Lock size={14} aria-hidden="true" /> Password</span>
-                  <input className="field login-credential" name="password" type="password" placeholder="Enter password"
+                <label><span className="login-field-label"><Lock size={14} aria-hidden="true" /> Password</span>
+                  <input className="field" name="password" type="password" placeholder="Enter password"
                     autoComplete="current-password" required /></label>
               </>}
               {stage === 'activate' && <label>Activation code<input className="field" name="activation_code" autoComplete="off" autoFocus required />
@@ -226,7 +226,7 @@ export default function Login({ onLogin }) {
                 </div>
                 {!challengeExpired && <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>}
               </fieldset>}
-              {(stage === 'password' || stage === 'activate') && <button type="submit" className="btn btn-primary display-label login-submit" disabled={busy}>
+              {(stage === 'password' || stage === 'activate') && <button type="submit" className="btn btn-primary login-submit" disabled={busy}>
                 {busy ? <><Spinner />Verifying…</> : stage === 'password' ? 'Access system' : 'Verify and continue'}
               </button>}
             </form>

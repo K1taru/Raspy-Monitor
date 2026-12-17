@@ -254,6 +254,26 @@ test('overview reflows across both breakpoints and preserves disclosure state', 
   await expect(page.getByText('Core 0', { exact: true })).toBeVisible();
 });
 
+test('desktop views keep the same content width and type scale on wide displays', { tag: '@responsive' }, async ({ page }) => {
+  await page.goto('/');
+  const view = page.getByRole('main');
+  for (const width of [1280, 1920]) {
+    await test.step(`${width}px desktop`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const [tab, title] of [
+        ['Overview', 'System Information'],
+        ['Charts', 'System Performance History'],
+        ['Processes', 'Running Processes'],
+      ]) {
+        await navButton(page, tab).press('Enter');
+        await expect(view.getByRole('heading', { name: title })).toHaveCSS('font-size', '18px');
+        await expect(view).toHaveCSS('width', '1120px');
+        await expectPageFits(page, width);
+      }
+    });
+  }
+});
+
 test('dashboard motion follows pointer input, keyboard input, and reduced motion', { tag: '@responsive' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');

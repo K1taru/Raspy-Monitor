@@ -43,7 +43,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      {error && <p className="notice notice--error app-notice motion-enter" role="alert">{error}</p>}
+      {error && <p className="notice notice--error app-notice page-frame motion-enter" role="alert">{error}</p>}
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={(next) => {
           setError('');

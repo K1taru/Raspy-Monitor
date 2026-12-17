@@ -1,19 +1,10 @@
 .system-controls-container {
   display: grid;
-  max-inline-size: 75rem;
-  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--layout-gap);
 }
 
-.control-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.control-title svg { flex: none; color: color-mix(in srgb, var(--accent-primary) 56%, var(--bg-card)); }
-.danger-zone .control-title svg { color: var(--accent-danger); }
+.danger-zone .panel-title > svg { color: var(--accent-danger); }
 
 .section-description {
   max-inline-size: 65ch;
@@ -38,7 +29,7 @@
 
 .governor-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: var(--space-2);
 }
 
@@ -49,7 +40,7 @@
   justify-items: start;
   justify-content: stretch;
   gap: var(--space-1);
-  padding: var(--space-4);
+  padding: var(--space-2) var(--space-3);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -68,7 +59,6 @@
 .governor-card[aria-pressed="true"]:disabled { opacity: 1; }
 .governor-card[aria-pressed="true"]::before { opacity: 1; }
 .governor-name { color: var(--text-primary); }
-.governor-active { justify-self: stretch; border-radius: var(--radius-control); }
 .governor-description { color: var(--text-secondary); font-weight: 400; line-height: var(--leading-body); }
 
 .fan-status-row {
@@ -90,7 +80,7 @@
 
 .fan-stat .data-value { font-weight: 650; }
 .fan-mode-buttons { margin-block-end: var(--space-4); }
-.fan-mode-buttons .btn { flex: 1 1 7rem; }
+.fan-mode-buttons .btn { flex: 1 1 5rem; }
 .mode-manual { --button-accent: var(--accent-secondary); }
 .mode-turbo { --button-accent: var(--accent-danger); }
 .mode-turbo[aria-pressed="true"] { box-shadow: 0 0 14px color-mix(in srgb, var(--accent-danger) 25%, transparent); }
@@ -110,6 +100,7 @@
 .danger-zone { border-color: color-mix(in srgb, var(--accent-danger) 40%, var(--bg-card)); }
 .danger-zone .notice { margin-block-end: var(--space-3); }
 
-@media (min-width: 70rem) {
-  .governor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 56rem) {
+  .system-controls-container { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .system-controls-container > :is(.notice, .fan-curve-card, .danger-zone) { grid-column: 1 / -1; }
 }

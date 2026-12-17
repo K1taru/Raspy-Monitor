@@ -7,14 +7,9 @@
 .cicd-panel { padding: 0; }
 
 .cicd-panel :is(h3, h4) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   padding: var(--space-3) var(--panel-inset);
   border-block-end: 1px solid var(--border);
-  text-wrap: initial;
 }
-.cicd-panel h3 svg { flex: none; color: var(--accent-secondary); }
 .cicd-panel h4 { background: var(--bg-secondary); color: var(--text-secondary); }
 
 .cicd-muted,
