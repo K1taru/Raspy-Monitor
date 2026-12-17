@@ -14,6 +14,8 @@ Authentication covers account provisioning, enrollment, password and TOTP sign-i
 
 The operator provisions an account and the user enrolls a TOTP factor. Login verifies the password, then verifies a TOTP challenge before issuing cookies. The HttpOnly access cookie maps to a revocable SQLite session. Redis supports login throttling in production. The [browser API client](../../Frontend/src/api.js) coordinates refresh across supported same-origin tabs and uses the current CSRF token for protected writes. It refreshes before a write and submits the write once.
 
+The pre-authentication cookie identifies the password-verified challenge for five minutes. A reload checks that challenge through `GET /auth/login/pending` and restores the authenticator screen or the activation form. The browser clears rejected codes so users can enter a fresh one, and a reload leaves both the challenge expiry and throttling in place. Back to sign in cancels the pending challenge. Dashboard access starts after the authenticator succeeds.
+
 In the account menu’s Change password dialog, users enter the new password twice. The browser checks that the entries match before submitting the current and new passwords. The confirmation stays in the form.
 
 ## Rules and Constraints

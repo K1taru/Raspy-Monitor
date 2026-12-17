@@ -126,4 +126,20 @@ test('HTTPS enrollment, private polling, charts, cross-tab refresh, and revocati
   await expect(page.getByLabel('Username')).toBeVisible();
   await tab.reload();
   await expect(tab.getByLabel('Username')).toBeVisible();
+
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('Browser fixture sample passphrase');
+  await page.getByRole('button', { name: 'Access system' }).click();
+  const firstDigit = page.getByLabel('Authenticator code, digit 1');
+  const wrongCode = code() === '000000' ? '000001' : '000000';
+  await firstDigit.fill(wrongCode);
+  await expect(page.getByRole('alert')).toHaveText('That code was incorrect or expired. Enter a fresh code.');
+  await expect(firstDigit).toBeFocused();
+  await page.reload();
+  await expect(firstDigit).toBeFocused();
+  await expect(firstDigit).toHaveValue('');
+  await expect(page.getByLabel('Username')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Username')).toBeFocused();
 });

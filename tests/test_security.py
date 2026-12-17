@@ -220,6 +220,47 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(self.request('/auth/logout').status_code, 200)
         self.assertEqual(self.request('/auth/verify', read=True).status_code, 401)
 
+    def test_pending_totp_resumes_without_granting_access(self):
+        generator = self.enroll('pending-viewer')
+        self.assertEqual(self.request('/auth/logout').status_code, 200)
+        self.assertEqual(self.password_login('pending-viewer').json['next'], 'totp')
+        pending = '/auth/login/pending'
+        csrf = self.csrf
+        self.assertEqual(self.request(pending, client=self.app.test_client(), read=True).json, {'next': None})
+        response = self.request(pending, read=True)
+        self.assertEqual(response.json, {'next': 'totp', 'csrf': csrf, 'password_update_required': False})
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        self.assertEqual(self.request('/auth/mfa', {'totp': generator.now()}, headers={'X-CSRF-Token': 'wrong'})
+                         .json['code'], 'challenge_failed')
+        self.assertEqual(self.request('/auth/mfa', {'totp': 'invalid'}).json['code'], 'invalid_totp')
+        self.assertEqual(self.request('/metrics/current', read=True).status_code, 401)
+        self.assertEqual(self.request(pending, read=True).json['csrf'], csrf)
+        future = authentication.now() + 30
+        with patch.object(authentication, 'now', return_value=future):
+            self.assertEqual(self.request('/auth/mfa', {'totp': generator.at(future)}).status_code, 200)
+        self.assertEqual(self.request(pending, read=True).json, {'next': None})
+        self.assertEqual(self.request('/metrics/current', read=True).status_code, 200)
+
+    def test_pending_totp_expires_and_can_be_cancelled(self):
+        self.enroll('cancel-viewer')
+        self.assertEqual(self.request('/auth/logout').status_code, 200)
+        started = authentication.now()
+        with patch('routes.auth.auth.now', return_value=started):
+            self.assertEqual(self.password_login('cancel-viewer').json['next'], 'totp')
+        pending = '/auth/login/pending'
+        with patch('routes.auth.auth.now', return_value=started + 299):
+            self.assertEqual(self.request(pending, read=True).json['next'], 'totp')
+        with patch('routes.auth.auth.now', return_value=started + 300):
+            self.assertEqual(self.request(pending, read=True).json, {'next': None})
+            self.assertEqual(self.request('/auth/mfa', {'totp': '000000'}).json['code'], 'challenge_failed')
+        self.assertEqual(self.password_login('cancel-viewer').json['next'], 'totp')
+        cancel = '/auth/login/cancel'
+        self.assertEqual(self.request(cancel, headers={'X-CSRF-Token': 'wrong'}).status_code, 403)
+        self.assertEqual(self.request(pending, read=True).json['next'], 'totp')
+        self.assertEqual(self.request(cancel).status_code, 204)
+        self.assertEqual(self.request(pending, read=True).json, {'next': None})
+        self.assertEqual(self.request('/auth/mfa', {'totp': '000000'}).json['code'], 'challenge_failed')
+
     def test_independent_account_and_ip_limits(self):
         self.csrf = self.request('/auth/login', read=True).json['csrf']
         data = {'username': 'missing', 'password': 'wrong'}

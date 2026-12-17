@@ -34,8 +34,8 @@ def login_csrf_valid():
     return 'csrf' in session and matches(request.headers.get('X-CSRF-Token'), session['csrf'])
 
 
-def challenge_user(conn):
-    if not login_csrf_valid() or 'challenge' not in session:
+def pending_user(conn):
+    if 'csrf' not in session or 'challenge' not in session:
         return None
     return conn.execute(
         '''SELECT users.*, login_challenges.pending_seed FROM login_challenges
@@ -43,6 +43,14 @@ def challenge_user(conn):
            WHERE digest = ? AND expires > ? AND users.password_hash = login_challenges.password_hash''',
         (digest(session['challenge']), now()),
     ).fetchone()
+
+
+def challenge_user(conn):
+    return pending_user(conn) if login_csrf_valid() else None
+
+
+def next_login_step(user):
+    return 'enroll' if user['totp_secret'] is None else 'totp'
 
 
 def invalid_challenge():
@@ -73,6 +81,29 @@ def begin_login():
     session.clear()
     session['csrf'] = secrets.token_urlsafe(32)
     return jsonify(csrf=session['csrf'])
+
+
+@auth_bp.get('/login/pending')
+@limiter.limit('60/minute')
+def pending_login():
+    with db_connection() as conn:
+        user = pending_user(conn)
+    if not user:
+        return jsonify(next=None)
+    return jsonify(next=next_login_step(user), csrf=session['csrf'],
+                   password_update_required=bool(user['password_update_required']))
+
+
+@auth_bp.post('/login/cancel')
+@limiter.limit('60/minute')
+def cancel_login():
+    if 'challenge' in session:
+        if not login_csrf_valid():
+            return error('csrf_failed', 'Invalid sign-in CSRF token', 403)
+        with db_connection(write=True) as conn:
+            conn.execute('DELETE FROM login_challenges WHERE digest = ?', (digest(session['challenge']),))
+        session.clear()
+    return '', 204
 
 
 @auth_bp.post('/login')
@@ -107,7 +138,7 @@ def login():
         )
     session['challenge'] = token
     return jsonify(
-        next='enroll' if user['totp_secret'] is None else 'totp',
+        next=next_login_step(user),
         password_update_required=bool(user['password_update_required']),
     )
 
@@ -125,7 +156,7 @@ def complete_mfa():
         if not accept_totp(conn, user, payload().get('totp'), user['totp_secret']):
             account_delay(user['username'], failed=True)
             audit('mfa_failed', user['id'])
-            return invalid_credentials()
+            return error('invalid_totp', 'That code was incorrect or expired. Enter a fresh code.', 401)
         clear_login_failures(user['username'])
         return establish_session(conn, user)
 

@@ -6,6 +6,8 @@ test('six code boxes auto-submit once, clear on failure, and accept pasted codes
   const pendingVerification = new Promise(resolve => { finishVerification = resolve; });
   await page.route('**/auth/**', async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/login/pending') return route.fulfill({ json: { next: null } });
+    if (path === '/auth/login/cancel') return route.fulfill({ status: 204 });
     if (path === '/auth/login') {
       return route.fulfill({ json: route.request().method() === 'GET' ? { csrf: 'test' } : { next: 'totp' } });
     }
@@ -57,6 +59,7 @@ test('enrollment waits for a complete password before verifying the code', { tag
   const submissions = [];
   await page.route('**/auth/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/login/pending') return route.fulfill({ json: { next: null } });
     if (path === '/auth/login') return route.fulfill({ json: route.request().method() === 'GET'
       ? { csrf: 'test' } : { next: 'enroll', password_update_required: true } });
     if (path === '/auth/enroll') return route.fulfill({ json: { seed: 'test', qr: '' } });
@@ -83,15 +86,18 @@ test('enrollment waits for a complete password before verifying the code', { tag
 });
 
 
-test('editing, small screens, reduced motion, and expired challenges', { tag: '@desktop' }, async ({ page }, testInfo) => {
+test('editing, small screens, reduced motion, and challenge recovery', { tag: '@desktop' }, async ({ page }, testInfo) => {
   const codes = [];
   await page.route('**/auth/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/login/pending') return route.fulfill({ json: codes.length === 1
+      ? { next: 'totp', csrf: 'restored' } : { next: null } });
     if (path === '/auth/login') return route.fulfill({ json: route.request().method() === 'GET'
       ? { csrf: 'test' } : { next: 'totp' } });
     if (path === '/auth/mfa') {
       codes.push(route.request().postDataJSON().totp);
-      return route.fulfill({ status: 400, json: { code: 'challenge_failed', error: 'Sign in again.' } });
+      expect(route.request().headers()['x-csrf-token']).toBe(codes.length === 1 ? 'test' : 'restored');
+      return route.fulfill({ status: 401, json: { code: 'challenge_failed' } });
     }
     return route.fulfill({ status: 401, json: {} });
   });
@@ -138,7 +144,15 @@ test('editing, small screens, reduced motion, and expired challenges', { tag: '@
   await expect(page.locator('.login-stage')).toHaveCSS('animation-name', 'none');
   await boxes.nth(4).fill('4');
   await boxes.nth(5).fill('5');
+  await expect(page.getByRole('alert')).toHaveText('Verification was interrupted. Enter a fresh code.');
+  await expect(boxes.first()).toBeFocused();
+  await boxes.first().fill('654321');
+  await expect(page.getByRole('alert')).toHaveText('Your sign-in attempt has ended. Use Back to sign in to start again.');
+  await expect(boxes.first()).not.toBeEditable();
+  await boxes.nth(1).press('Backspace');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Username')).toHaveCount(0);
+  expect(codes).toEqual(['092345', '654321']);
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
   await expect(page.getByLabel('Username')).toBeFocused();
-  await expect(page.getByRole('alert')).toHaveText('Sign in again.');
-  expect(codes).toEqual(['092345']);
 });

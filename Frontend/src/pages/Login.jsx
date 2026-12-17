@@ -5,8 +5,10 @@ import { Spinner } from '../components/LoadingStatus';
 import '../styles/Login.css';
 
 export default function Login({ onLogin }) {
-  const [stage, setStage] = useState('password');
+  const [stage, setStage] = useState('restore');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [challenge, setChallenge] = useState(null);
+  const [challengeExpired, setChallengeExpired] = useState(false);
   const [enrollment, setEnrollment] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,6 +18,24 @@ export default function Login({ onLogin }) {
   const submitting = useRef(false);
   const formRef = useRef(null);
   const isCodeStage = stage === 'confirm' || stage === 'totp';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios.get('/auth/login/pending', { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        if (data.next) {
+          setChallenge({ csrf: data.csrf, passwordUpdate: data.password_update_required });
+          setStage(data.next === 'enroll' ? 'activate' : 'totp');
+        } else {
+          setStage('password');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Couldn’t check your sign-in progress. Try again.');
+      });
+    return () => controller.abort();
+  }, [restoreAttempt]);
 
   function updateCode(index, value) {
     const clean = value.replace(/[^0-9]/g, '').slice(0, 6);
@@ -48,7 +68,7 @@ export default function Login({ onLogin }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || challengeExpired) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     if (isCodeStage) {
@@ -84,10 +104,22 @@ export default function Login({ onLogin }) {
         setDigits(Array(6).fill(''));
         codeInputs.current[0]?.focus();
       }
-      setError(err.response?.data?.error || 'Sign-in request failed. Try again.');
-      if (err.response?.data?.code === 'challenge_failed') {
-        setEnrollment(null);
-        setStage('password');
+      if (stage === 'totp' && err.response?.data?.code === 'challenge_failed') {
+        try {
+          const { data: pending } = await axios.get('/auth/login/pending');
+          if (pending.next === 'totp') {
+            setChallenge({ csrf: pending.csrf });
+            setError('Verification was interrupted. Enter a fresh code.');
+          } else {
+            setChallengeExpired(true);
+            setError('Your sign-in attempt has ended. Use Back to sign in to start again.');
+          }
+        } catch {
+          setError('Couldn’t check your sign-in progress. Try a fresh code.');
+        }
+      } else {
+        setError(err.response?.data?.error || (isCodeStage
+          ? 'Couldn’t verify the code. Try a fresh code.' : 'Sign-in request failed. Try again.'));
       }
     } finally {
       submitting.current = false;
@@ -95,13 +127,37 @@ export default function Login({ onLogin }) {
     }
   }
 
+  async function backToSignIn() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      if (!challengeExpired) {
+        await axios.post('/auth/login/cancel', {}, { headers: { 'X-CSRF-Token': challenge.csrf } });
+      }
+      setDigits(Array(6).fill(''));
+      setEnrollment(null);
+      setChallenge(null);
+      setChallengeExpired(false);
+      setError('');
+      setStage('password');
+    } catch {
+      setError('Couldn’t end this sign-in attempt. Try again.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
   const steps = {
+    restore: ['Raspy Monitor', 'System access control'],
     password: ['Raspy Monitor', 'System access control'],
     activate: ['Activate your account', 'Enter the one-time code issued by your operator.'],
     confirm: ['Set up your authenticator', 'Scan the code, then confirm a fresh six-digit code.'],
     totp: ['Verify it’s you', 'Enter a fresh code from your authenticator app.'],
   };
   const [title, description] = steps[stage];
+  const isCredentialView = stage === 'password' || stage === 'restore';
 
   return (
     <main className="login-page">
@@ -110,8 +166,8 @@ export default function Login({ onLogin }) {
           <div className="login-emblem" aria-hidden="true"><Terminal size={32} /></div>
           <div className="login-stage motion-enter-stage" key={stage}>
             <div className="login-header">
-              <h1 id="login-title" className={stage === 'password' ? 'login-title gradient-text' : undefined}>{title}</h1>
-              <p className={stage === 'password' ? 'login-subtitle' : undefined}>{description}</p>
+              <h1 id="login-title" className={isCredentialView ? 'login-title gradient-text' : undefined}>{title}</h1>
+              <p className={isCredentialView ? 'login-subtitle' : undefined}>{description}</p>
             </div>
             {stage === 'confirm' && enrollment && (
               <div className="enrollment-panel">
@@ -122,7 +178,11 @@ export default function Login({ onLogin }) {
               </div>
             )}
             <form ref={formRef} className="login-form" onSubmit={submit} aria-busy={busy}>
-              {error && <p role="alert" className="notice notice--error motion-enter">{error}</p>}
+              {error && <p id="login-error" role="alert" className="notice notice--error motion-enter">{error}</p>}
+              {stage === 'restore' && (error ? <button className="btn btn-primary display-label login-submit" type="button" onClick={() => {
+                setError('');
+                setRestoreAttempt(attempt => attempt + 1);
+              }}>Try again</button> : <p className="otp-status" role="status"><Spinner />Checking sign-in progress…</p>)}
               {stage === 'password' && <>
                 <label><span className="login-field-label display-label"><User size={14} aria-hidden="true" /> Username</span>
                   <input className="field login-credential" name="username" placeholder="Enter username"
@@ -144,17 +204,19 @@ export default function Login({ onLogin }) {
                   {digits.map((value, index) => <input className="field" key={index}
                     ref={element => { codeInputs.current[index] = element; }}
                     aria-label={`Authenticator code, digit ${index + 1}`}
-                    aria-describedby="otp-hint" aria-invalid={Boolean(error)}
+                    aria-describedby={challengeExpired ? 'login-error' : error ? 'otp-hint login-error' : 'otp-hint'}
+                    aria-invalid={Boolean(error)}
                     inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                    pattern="[0-9]" value={value} readOnly={busy}
+                    pattern="[0-9]" value={value} readOnly={busy || challengeExpired}
                     autoFocus={index === 0} required onFocus={event => event.target.select()}
                     onChange={event => updateCode(index, event.target.value)}
                     onPaste={event => {
                       event.preventDefault();
-                      if (busy) return;
+                      if (busy || challengeExpired) return;
                       updateCode(index, event.clipboardData.getData('text'));
                     }}
                     onKeyDown={event => {
+                      if (busy || challengeExpired) return;
                       if (event.key === 'Backspace' && !value && index > 0) {
                         event.preventDefault();
                         updateCode(index - 1, digits[index - 1].slice(0, -1));
@@ -162,18 +224,16 @@ export default function Login({ onLogin }) {
                       }
                     }} />)}
                 </div>
-                <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>
+                {!challengeExpired && <span id="otp-hint" className="field-hint">Enter all six digits to verify automatically.</span>}
               </fieldset>}
-              {!isCodeStage && <button type="submit" className="btn btn-primary display-label login-submit" disabled={busy}>
+              {(stage === 'password' || stage === 'activate') && <button type="submit" className="btn btn-primary display-label login-submit" disabled={busy}>
                 {busy ? <><Spinner />Verifying…</> : stage === 'password' ? 'Access system' : 'Verify and continue'}
               </button>}
             </form>
             {isCodeStage && <p className={`otp-status${busy ? ' motion-enter' : ''}`} role="status">
               {busy && <><Spinner />Verifying…</>}
             </p>}
-            {stage !== 'password' && <button className="btn btn-ghost login-back" type="button" disabled={busy} onClick={() => {
-              setDigits(Array(6).fill('')); setStage('password'); setEnrollment(null); setChallenge(null); setError('');
-            }}>Back to sign in</button>}
+            {challenge && <button className="btn btn-ghost login-back" type="button" disabled={busy} onClick={backToSignIn}>Back to sign in</button>}
           </div>
           <p className="login-footnote">Access is limited to authorized Raspy Monitor accounts.</p>
         </section>
