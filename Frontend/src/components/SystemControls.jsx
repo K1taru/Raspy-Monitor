@@ -234,7 +234,7 @@ function SystemControls() {
 
       {/* Fan Speed Curve */}
       {fan.available && (
-        <div className="card">
+        <div className="card fan-curve-card">
           <h2 className="control-title">Fan Speed Curve <Settings size={26} aria-hidden="true" /></h2>
           <p className="section-description">
             Set the fan speed for each temperature in Auto mode. At 60°C, the fan runs at full speed for cooling safety.

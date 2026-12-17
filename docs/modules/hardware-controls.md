@@ -14,6 +14,8 @@ Administrators use this module to manage fan mode and speed, edit a temperature 
 
 The dashboard checks capability before offering hardware actions. System routes validate requests and the hardware client sends supported operations over the broker's restricted local socket. The fan controller uses the saved temperature curve in auto mode, the selected speed in manual mode, and full speed in turbo mode. The broker owns privileged operations.
 
+The fan curve editor pairs each vertical slider with a percentage field and a temperature field. It orders points by temperature after an edit and when saving. Save Curve stores the points used in Auto mode.
+
 ## Rules and Constraints
 
 Fan and governor changes require an administrator session and valid CSRF token. Reboot also requires the current password and fresh TOTP. Preserve the server-side hardware enablement check and broker validation. UI visibility provides feedback, while the route and broker enforce their own boundaries.

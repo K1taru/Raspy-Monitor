@@ -89,6 +89,65 @@ test('change password checks confirmation and can reveal both new entries', { ta
   expect(submissions).toEqual([{ password: currentPassword, new_password: nextPassword }]);
 });
 
+test('fan curve faders and numeric fields edit the same points at 320px', { tag: '@responsive' }, async ({ page, context, baseURL }) => {
+  const points = [30, 33, 36, 39, 42, 45].map((temp, index) => ({ temp, speed: index * 20 }));
+  const submissions = [];
+  await context.addCookies([{ url: baseURL, name: 'raspy-csrf', value: 'fixture-token' }]);
+  await page.route('**/capabilities', route => route.fulfill({ json: { hardware_controls: true } }));
+  await page.route('**/system/governor', route => route.fulfill({ json: { current: 'ondemand', available: ['ondemand'] } }));
+  await page.route('**/system/fan', route => route.fulfill({ json: { available: true, mode: 'auto', speed: 40, rpm: 1500 } }));
+  await page.route('**/system/fan/curve', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { points } });
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { message: 'Fan curve updated' } });
+  });
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/?tab=control');
+  const bank = page.getByRole('region', { name: 'Fan curve points' });
+  const fader = bank.getByRole('slider', { name: 'Point 1 fan speed', exact: true });
+  const speed = bank.getByRole('spinbutton', { name: 'Point 1 speed (%)', exact: true });
+  const temperature = index => bank.getByRole('spinbutton', { name: `Point ${index} temperature (°C)`, exact: true });
+  await expect(fader).toHaveCSS('writing-mode', 'vertical-lr');
+  await expectPageFits(page, 320);
+  expect(await bank.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+  await speed.fill('37');
+  await expect(fader).toHaveValue('37');
+  await fader.press('ArrowUp');
+  await expect(speed).toHaveValue('38');
+
+  await temperature(1).fill('90');
+  await temperature(1).press('Enter');
+  expect(submissions).toEqual([]);
+  await page.getByRole('button', { name: 'Add Point' }).click();
+  await expect(temperature(7)).toBeFocused();
+  await expect(temperature(7)).toHaveValue('100');
+  await expect(temperature(7)).toBeInViewport();
+  await bank.getByRole('button', { name: 'Remove point 7' }).click();
+  await expect(temperature(6)).toBeFocused();
+  await expect(temperature(6)).toHaveValue('90');
+  for (let step = 0; step < 10; step++) {
+    await page.keyboard.press('Shift+Tab');
+    const focusIsVisible = await bank.evaluate(element => {
+      const focused = document.activeElement;
+      const viewport = element.getBoundingClientRect();
+      const control = focused.getBoundingClientRect();
+      return element.contains(focused) && control.left >= viewport.left - 1 && control.right <= viewport.right + 1;
+    });
+    expect(focusIsVisible).toBe(true);
+  }
+
+  const save = page.getByRole('button', { name: 'Save Curve' });
+  await temperature(6).fill('111');
+  await save.click();
+  await expect(temperature(6)).toBeFocused();
+  expect(submissions).toEqual([]);
+  await temperature(6).fill('96');
+  await save.click();
+  await expect(page.getByText('Fan curve saved')).toBeVisible();
+  expect(submissions).toEqual([{ points: [...points.slice(1), { temp: 96, speed: 38 }] }]);
+});
+
 test.describe('Touch layouts', { tag: '@responsive' }, () => {
   test.use({
     hasTouch: true,
