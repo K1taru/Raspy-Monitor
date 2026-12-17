@@ -6,6 +6,7 @@ import {
   Cpu,
   MemoryStick,
   HardDrive,
+  Thermometer,
   Gauge,
   Network,
   LogOut,
@@ -36,7 +37,7 @@ function MetricSection({ id, title, icon: Icon, expanded, onToggle, children }) 
             setReveal(!expanded && event.detail > 0);
             onToggle(id);
           }}>
-          <span className="panel-title"><Icon size={18} aria-hidden="true" /> {title}</span>
+          <span className="panel-title display-label"><Icon size={18} aria-hidden="true" /> {title}</span>
           <ChevronDown className="motion-chevron" size={16} aria-hidden="true" />
         </button>
       </h2>
@@ -47,13 +48,14 @@ function MetricSection({ id, title, icon: Icon, expanded, onToggle, children }) 
   );
 }
 
-function MetricCard({ label, value, unit, tone }) {
+function MetricCard({ label, value, unit, icon: Icon, tone }) {
   return (
-    <div className="metric-card">
-      <div className="metric-label data-label">{label}</div>
-      <div className={`metric-value data-value${tone ? ` metric-value--${tone}` : ''}`}>
-        <span>{value}</span><span className="metric-unit">{unit}</span>
+    <div className={tone ? `metric-card metric-card--${tone}` : 'metric-card'}>
+      {Icon && <Icon size={22} aria-hidden="true" />}
+      <div className="metric-value data-value">
+        <span className={tone ? undefined : 'gradient-text'}>{value}</span><span className="metric-unit">{unit}</span>
       </div>
+      <div className="metric-label data-label">{label}</div>
     </div>
   );
 }
@@ -192,7 +194,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
           <details className="account-menu" ref={accountMenu}>
             <summary className="btn btn-ghost" aria-label="Account menu" onClick={event => setMenuInstant(event.detail === 0)}>
               <span className="user-name">{user.username}</span>
-              {user.is_admin && <span className="badge badge--accent">Admin</span>}
+              {user.is_admin && <span className="badge badge--accent display-label">Admin</span>}
               <ChevronDown className="motion-chevron" size={16} aria-hidden="true" />
             </summary>
             <div className={`account-menu-panel${menuInstant ? '' : ' motion-popover'}`}>
@@ -218,7 +220,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
               <button className="btn btn-ghost account-menu-logout" type="button" onClick={onLogout}><LogOut size={16} aria-hidden="true" /> Log out</button>
             </div>
           </details>
-          <button className="btn toolbar-logout" type="button" onClick={onLogout}>
+          <button className="btn toolbar-logout display-label" type="button" onClick={onLogout}>
             <LogOut size={16} aria-hidden="true" /> Log out
           </button>
         </div>
@@ -229,7 +231,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
       <div className="dashboard-nav-bar">
         <nav className="dashboard-nav page-frame" aria-label="Dashboard sections">
           {tabs.map(({ id, label, Icon }) => (
-            <button key={id} type="button" className="btn nav-item" aria-pressed={activeTab === id}
+            <button key={id} type="button" className="btn nav-item display-label" aria-pressed={activeTab === id}
               onClick={event => setActiveTab(id, event.detail === 0)}>
               <Icon size={16} aria-hidden="true" />
               {label}
@@ -284,10 +286,10 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <MetricSection id="cpu" title="CPU Performance" icon={Cpu}
               expanded={expandedSections.cpu} onToggle={toggleSection}>
               <div className="metric-grid">
-                <MetricCard label="Temperature" value={metrics.cpu.temperature} unit="°C"
+                <MetricCard label="Temperature" value={metrics.cpu.temperature} unit="°C" icon={Thermometer}
                   tone={getTempStatus(metrics.cpu.temperature)} />
-                <MetricCard label="Frequency" value={metrics.cpu.frequency} unit="MHz" />
-                <MetricCard label="Usage" value={metrics.cpu.percent} unit="%"
+                <MetricCard label="Frequency" value={metrics.cpu.frequency} unit="MHz" icon={Gauge} />
+                <MetricCard label="Usage" value={metrics.cpu.percent} unit="%" icon={Activity}
                   tone={getStatusColor(metrics.cpu.percent)} />
               </div>
               <div className="cores-grid">
@@ -306,7 +308,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <MetricSection id="memory" title="Memory" icon={MemoryStick}
               expanded={expandedSections.memory} onToggle={toggleSection}>
               <div className="metric-grid">
-                <MetricCard label="Used" value={metrics.memory.percent} unit="%"
+                <MetricCard label="Used" value={metrics.memory.percent} unit="%" icon={MemoryStick}
                   tone={getStatusColor(metrics.memory.percent)} />
                 <MetricCard label="Used memory" value={formatBytes(metrics.memory.used)} unit="GB" />
                 <MetricCard label="Total memory" value={formatBytes(metrics.memory.total)} unit="GB" />
@@ -323,7 +325,7 @@ function Dashboard({ user, onLogout, onSessionEnded }) {
             <MetricSection id="disk" title="Disk Storage" icon={HardDrive}
               expanded={expandedSections.disk} onToggle={toggleSection}>
               <div className="metric-grid">
-                <MetricCard label="Used" value={metrics.disk.percent} unit="%"
+                <MetricCard label="Used" value={metrics.disk.percent} unit="%" icon={HardDrive}
                   tone={getStatusColor(metrics.disk.percent)} />
                 <MetricCard label="Used space" value={formatBytes(metrics.disk.used)} unit="GB" />
                 <MetricCard label="Total space" value={formatBytes(metrics.disk.total)} unit="GB" />

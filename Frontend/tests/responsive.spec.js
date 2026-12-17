@@ -252,24 +252,49 @@ test('overview reflows across both breakpoints and preserves disclosure state', 
   await cpu.press('Space');
   await expect(cpu).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Core 0', { exact: true })).toBeVisible();
+  await expect(cpu).toHaveCSS('font-family', /^Orbitron/);
+  const temperature = page.getByText('51.4', { exact: true });
+  await expect(temperature).toHaveCSS('background-image', /^linear-gradient/);
+  await expect(temperature).toHaveCSS('background-clip', 'text');
+  await expect(page.getByText('80.5', { exact: true })).toHaveCSS('color', 'rgb(249, 199, 110)');
 });
 
-test('desktop views keep the same content width and type scale on wide displays', { tag: '@responsive' }, async ({ page }) => {
-  await page.goto('/');
+test('desktop views scale up to a shared cap on wide displays', { tag: '@responsive' }, async ({ page }) => {
+  await page.route('**/cicd/status?*', route => route.fulfill({
+    json: {
+      projects: ['Raspy-Monitor', 'Portfolio'],
+      repository: 'example/raspy-monitor',
+      workflow: 'release.yml',
+      allow_pull: true,
+      pi: { configured: true, ready: true, checked_at: timestamp, pull: { available: true, state: 'inactive' } },
+    },
+  }));
+  await page.goto('/?tab=cicd');
   const view = page.getByRole('main');
-  for (const width of [1280, 1920]) {
+  for (const [width, frame, heading, control] of [
+    [1280, 1120, 18, 36],
+    [1520, 1260, 20.25, 40.5],
+    [1808, 1400, 22.5, 45],
+    [2560, 1400, 22.5, 45],
+  ]) {
     await test.step(`${width}px desktop`, async () => {
       await page.setViewportSize({ width, height: 900 });
       for (const [tab, title] of [
         ['Overview', 'System Information'],
         ['Charts', 'System Performance History'],
         ['Processes', 'Running Processes'],
+        ['CI/CD', 'CI/CD'],
       ]) {
         await navButton(page, tab).press('Enter');
-        await expect(view.getByRole('heading', { name: title })).toHaveCSS('font-size', '18px');
-        await expect(view).toHaveCSS('width', '1120px');
+        const panelHeading = view.getByRole('heading', { name: title, exact: true });
+        await expect.poll(() => panelHeading.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(heading, 1);
+        // Subpixel rounding of the responsive root size compounds across the 70rem frame.
+        await expect.poll(async () => Math.abs((await view.boundingBox()).width - frame)).toBeLessThan(2);
         await expectPageFits(page, width);
       }
+      const checkRelease = view.getByRole('button', { name: 'Check for release' });
+      await expect.poll(() => checkRelease.evaluate(el => parseFloat(getComputedStyle(el).minHeight))).toBeCloseTo(control, 1);
+      await checkRelease.click({ trial: true });
     });
   }
 });
